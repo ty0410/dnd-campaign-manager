@@ -33,4 +33,10 @@ class DndEquipmentController extends Controller
 
         return response()->json($equipment);
     }
+
+    /** Listado con campos extra para filtrar (nivel, escuela, tipo...). */
+    public function catalog()
+    {
+        return response()->json(['results' => $this->dndApiService->getEquipmentIndex()]);
+    }
 }

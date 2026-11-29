@@ -63,6 +63,7 @@
 </template>
 
 <script setup>
+import { confirmDialog } from '../services/feedback';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import api from '../services/api';
@@ -111,7 +112,7 @@ async function search() {
 }
 
 async function run(action, errorText) {
-    try { const { data } = await action(); notify(data.message); await load(); if (query.value.length >= 2) await search(); }
+    try { const { data } = await action(); notify(data.message); window.dispatchEvent(new Event('friends-changed')); await load(); if (query.value.length >= 2) await search(); }
     catch (err) { notify(err.response?.data?.message || errorText, true); }
 }
 
@@ -122,9 +123,11 @@ async function sendRequest(user) {
 }
 const respond = (entry, action) => run(() => api.post(`/friend-requests/${entry.id}/${action}`), 'No se pudo responder.');
 const cancel = (entry) => run(() => api.delete(`/friend-requests/${entry.id}`), 'No se pudo cancelar.');
-const removeFriend = (entry) => window.confirm(`¿Eliminar a @${entry.user.username} de tus amigos?`)
-    ? run(() => api.delete(`/friends/${entry.user.id}`), 'No se pudo eliminar.')
-    : null;
+const removeFriend = async (entry) => {
+    if (await confirmDialog(`¿Eliminar a @${entry.user.username} de tus amigos?`)) {
+        await run(() => api.delete(`/friends/${entry.user.id}`), 'No se pudo eliminar.');
+    }
+};
 
 onMounted(load);
 onBeforeUnmount(() => clearTimeout(timer));

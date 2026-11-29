@@ -24,7 +24,7 @@ class CharacterClassController extends Controller
     /** Añade una clase secundaria siguiendo las reglas de multiclase 2014. */
     public function store(Request $request, $characterId)
     {
-        $character = $this->findAccessibleCharacter($request, $characterId);
+        $character = $this->findOwnCharacter($request, $characterId);
         if (!$character) return response()->json(['message' => 'Personaje no encontrado o sin acceso.'], 404);
 
         $data = $request->validate([
@@ -52,10 +52,9 @@ class CharacterClassController extends Controller
         // Los requisitos de característica son un aviso en la ficha, no una prohibición.
         $selected = array_values(array_unique($data['class_proficiencies'] ?? []));
         $allowed = collect(data_get($class, 'multi_classing.proficiencies', []))->pluck('index')->filter()->all();
-        $choices = data_get($class, 'multi_classing.proficiency_choices', []);
-        $required = collect($choices)->sum(fn ($choice) => (int) ($choice['choose'] ?? 0));
-        $choiceOptions = collect($choices)->flatMap(fn ($choice) => collect(data_get($choice, 'from.options', data_get($choice, 'from.option_set.options', [])))
-            ->map(fn ($option) => data_get($option, 'item.index', data_get($option, 'index'))))->filter()->unique()->all();
+        $groups = collect($class['multiclass_choice_groups'] ?? []);
+        $required = $groups->sum('choose');
+        $choiceOptions = $groups->flatMap(fn ($group) => collect($group['options'])->pluck('index'))->unique()->all();
 
         if (count($selected) !== $required || collect($selected)->diff($choiceOptions)->isNotEmpty()) {
             if ($required > 0 || $selected) {
@@ -193,7 +192,8 @@ class CharacterClassController extends Controller
     /** Registra una subida de nivel en una clase concreta. */
     public function levelUp(Request $request, $characterId, $classId)
     {
-        $character = $this->findAccessibleCharacter($request, $characterId);
+        // Subir de nivel modifica la ficha: solo su propietario.
+        $character = $this->findOwnCharacter($request, $characterId);
         if (!$character) return response()->json(['message' => 'Personaje no encontrado o sin acceso.'], 404);
         $classRow = $character->characterClasses()->find($classId);
         if (!$classRow) return response()->json(['message' => 'Clase no encontrada.'], 404);
@@ -439,6 +439,12 @@ class CharacterClassController extends Controller
             (bool) preg_match('/(tools?|kit|instrument|supplies|utensils|vehicles?|gaming-set|dice-set|playing-card|^(bagpipes|drum|dulcimer|flute|lute|lyre|horn|pan-flute|shawm|viol)$)/', $index) => 'tool',
             default => null,
         };
+    }
+
+    /** Personaje del usuario autenticado (para acciones que modifican la ficha). */
+    private function findOwnCharacter(Request $request, $id): ?Character
+    {
+        return Character::with('campaigns')->where('user_id', $request->user()->id)->find($id);
     }
 
     private function findAccessibleCharacter(Request $request, $id): ?Character

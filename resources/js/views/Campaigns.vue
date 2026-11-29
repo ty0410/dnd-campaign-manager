@@ -1,5 +1,6 @@
 <template>
     <main class="campaigns-page">
+        <BackgroundMedia file="fondo2.gif" />
         <header class="page-header page-header--split">
             <div>
                 <h1>Mis campañas</h1>
@@ -78,6 +79,9 @@
 </template>
 
 <script setup>
+import BackgroundMedia from '../components/BackgroundMedia.vue';
+import { normalize } from '../services/format';
+import { confirmDialog } from '../services/feedback';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import api from '../services/api';
@@ -89,7 +93,6 @@ const error = ref('');
 const search = ref('');
 
 // Búsqueda sin distinguir mayúsculas ni acentos.
-const normalize = (text) => String(text ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const filteredCampaigns = computed(() => {
     const term = normalize(search.value);
     if (!term) return campaigns.value;
@@ -175,7 +178,7 @@ async function createCampaign() {
 }
 
 async function deleteCampaign(campaign) {
-    if (!window.confirm(`¿Seguro que quieres eliminar «${campaign.name}»? Esta acción no se puede deshacer.`)) return;
+    if (!(await confirmDialog(`¿Seguro que quieres eliminar «${campaign.name}»? Esta acción no se puede deshacer.`))) return;
     try {
         await api.delete(`/campaigns/${campaign.id}`);
         await loadCampaigns();

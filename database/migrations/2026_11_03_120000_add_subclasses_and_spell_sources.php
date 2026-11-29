@@ -2,17 +2,13 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration {
     private function indexExists(string $table, string $index): bool
     {
-        $result = DB::selectOne(
-            'SELECT COUNT(*) AS total FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?',
-            [$table, $index]
-        );
-        return (int) $result->total > 0;
+        // Funciona en MySQL, MariaDB y SQLite (los tests usan SQLite en memoria).
+        return Schema::hasIndex($table, $index);
     }
 
     public function up(): void

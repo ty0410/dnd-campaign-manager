@@ -19,3 +19,9 @@
 .phpunit.cache
 .DS_Store
 Thumbs.db
+
+# Documentación local y scripts de entorno
+/docs
+*.md
+!README.md
+/scripts

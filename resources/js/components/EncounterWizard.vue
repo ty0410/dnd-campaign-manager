@@ -83,6 +83,7 @@
 </template>
 
 <script setup>
+import { errorText, normalize } from '../services/format';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import api from '../services/api';
 import AppIcon from './AppIcon.vue';
@@ -112,7 +113,6 @@ const loadingPreview = ref(false);
 const previewError = ref('');
 const quantity = ref(1);
 
-const normalize = (text) => String(text ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const matches = computed(() => {
     const term = normalize(search.value);
     if (term.length < 2) return [];
@@ -181,7 +181,7 @@ async function create() {
 
         emit('saved');
     } catch (err) {
-        error.value = Object.values(err.response?.data?.errors || {}).flat().join(' ') || err.response?.data?.message || 'No se pudo crear el encuentro.';
+        error.value = errorText(err, 'No se pudo crear el encuentro.');
         if (encounterId) emit('saved');
     } finally { saving.value = false; }
 }

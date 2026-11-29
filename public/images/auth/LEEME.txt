@@ -1,0 +1,8 @@
+GIF para las pantallas de acceso.
+
+Copia aquí tus archivos con estos nombres exactos:
+
+  login.gif      (pantalla "Iniciar sesión" y "Recuperar contraseña")
+  register.gif   (pantalla "Crear cuenta")
+
+Si el archivo no existe, la pantalla se muestra sin GIF.

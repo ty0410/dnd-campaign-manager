@@ -4,11 +4,12 @@ import { getCachedUser, getToken, isAdminUser } from '../services/auth';
 
 import Home from '../views/Home.vue';
 import Login from '../views/Login.vue';
+import ForgotPassword from '../views/ForgotPassword.vue';
+import ResetPassword from '../views/ResetPassword.vue';
 import Register from '../views/Register.vue';
 import Dashboard from '../views/Dashboard.vue';
 import Campaigns from '../views/Campaigns.vue';
 import CampaignDetail from '../views/CampaignDetail.vue';
-import TestCharacterApi from '../views/TestCharacterApi.vue';
 import Characters from '../views/Characters.vue';
 import CharacterCreate from '../views/CharacterCreate.vue';
 import CharacterDetail from '../views/CharacterDetail.vue';
@@ -18,7 +19,7 @@ import Profile from '../views/Profile.vue';
 import UserProfile from '../views/UserProfile.vue';
 import Friends from '../views/Friends.vue';
 import OtherCampaigns from '../views/OtherCampaigns.vue';
-import DndApi2014 from '../views/DndApi2014.vue';
+import DndApi from '../views/DndApi.vue';
 
 const router = createRouter({
     history: createWebHistory(),
@@ -34,6 +35,8 @@ const router = createRouter({
             component: Login,
             meta: { guestOnly: true },
         },
+        { path: '/forgot-password', name: 'forgot-password', component: ForgotPassword, meta: { guestOnly: true } },
+        { path: '/reset-password', name: 'reset-password', component: ResetPassword, meta: { guestOnly: true } },
         {
             path: '/register',
             name: 'register',
@@ -87,11 +90,12 @@ const router = createRouter({
             meta: { requiresAuth: true },
         },
         {
-            path: '/api-2014',
-            name: 'api-2014',
-            component: DndApi2014,
+            path: '/reglas',
+            name: 'api',
+            component: DndApi,
             meta: { requiresAuth: true },
         },
+        { path: '/api-2014', redirect: '/reglas' },
         {
             path: '/campaigns/:id/:type(sessions|locations|npcs|encounters)/:itemId',
             name: 'campaign-item',
@@ -121,12 +125,6 @@ const router = createRouter({
             name: 'admin',
             component: AdminPanel,
             meta: { requiresAuth: true, requiresAdmin: true },
-        },
-        {
-            path: '/test-character-api',
-            name: 'test-character-api',
-            component: TestCharacterApi,
-            meta: { requiresAuth: true },
         },
     ],
 });

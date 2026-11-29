@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\CampaignController;
 use App\Http\Controllers\Api\CharacterAttackController;
+use App\Http\Controllers\Api\CharacterCurrencyController;
 use App\Http\Controllers\Api\CharacterInventoryController;
 use App\Http\Controllers\Api\CharacterProficiencyController;
 use App\Http\Controllers\Api\CharacterSpellController;
@@ -31,8 +32,10 @@ Route::get('/me', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
 
-Route::post('/register', [AuthController::class, 'register']);
-Route::post('/login', [AuthController::class, 'login']);
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
+Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:5,1');
 
 Route::post('/logout', [AuthController::class, 'logout'])
     ->middleware('auth:sanctum');
@@ -94,6 +97,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/characters/{characterId}/inventory/{itemId}', [CharacterInventoryController::class, 'update']);
     Route::delete('/characters/{characterId}/inventory/{itemId}', [CharacterInventoryController::class, 'destroy']);
 
+    // Monedas editables desde la ficha
+    Route::put('/characters/{characterId}/currency', [CharacterCurrencyController::class, 'update']);
+
     // Conjuros editables desde la ficha
     Route::post('/characters/{characterId}/spells', [CharacterSpellController::class, 'store']);
     Route::patch('/characters/{characterId}/spells/{spellId}', [CharacterSpellController::class, 'update']);
@@ -119,11 +125,14 @@ Route::middleware('auth:sanctum')->group(function () {
 
 // Perfil público y amistades
 Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/profile', [ProfileController::class, 'me']);
     Route::patch('/profile', [ProfileController::class, 'update']);
+    Route::patch('/profile/password', [ProfileController::class, 'changePassword'])->middleware('throttle:6,1');
     Route::post('/profile/avatar', [ProfileController::class, 'uploadAvatar']);
     Route::delete('/profile/avatar', [ProfileController::class, 'deleteAvatar']);
     Route::get('/users/{username}', [ProfileController::class, 'show']);
 
+    Route::get('/friends/summary', [FriendshipController::class, 'summary']);
     Route::get('/friends', [FriendshipController::class, 'index']);
     Route::get('/friends/search', [FriendshipController::class, 'search'])->middleware('throttle:40,1');
     Route::delete('/friends/{userId}', [FriendshipController::class, 'remove']);
@@ -272,6 +281,16 @@ Route::put('/encounters/{id}', [EncounterController::class, 'update'])
 Route::delete('/encounters/{id}', [EncounterController::class, 'destroy'])
     ->middleware('auth:sanctum');
 
+// Turnos del combate (solo DM)
+Route::post('/encounters/{id}/start', [EncounterController::class, 'start'])
+    ->middleware('auth:sanctum');
+
+Route::post('/encounters/{id}/next-turn', [EncounterController::class, 'nextTurn'])
+    ->middleware('auth:sanctum');
+
+Route::post('/encounters/{id}/end', [EncounterController::class, 'end'])
+    ->middleware('auth:sanctum');
+
 // Rutas para combatientes
 Route::get('/encounters/{encounterId}/combatants', [CombatantController::class, 'index'])
     ->middleware('auth:sanctum');
@@ -290,10 +309,12 @@ Route::delete('/combatants/{id}', [CombatantController::class, 'destroy'])
 
 // Rutas para la API de monstruos
 Route::get('/dnd/monsters', [DndMonsterController::class, 'index']);
+Route::get('/dnd/monsters-catalog', [DndMonsterController::class, 'catalog']);
 Route::get('/dnd/monsters/{index}', [DndMonsterController::class, 'show']);
 
 // Rutas para la API de conjuros
 Route::get('/dnd/spells', [DndSpellController::class, 'index']);
+Route::get('/dnd/spells-catalog', [DndSpellController::class, 'catalog']);
 Route::get('/dnd/spells/{index}', [DndSpellController::class, 'show']);
 
 // Rutas para la API de clases
@@ -307,6 +328,7 @@ Route::get('/dnd/subclasses/{index}/levels/{level}', [DndClassController::class,
 
 // Rutas para la API de equipo
 Route::get('/dnd/equipment', [DndEquipmentController::class, 'index']);
+Route::get('/dnd/equipment-catalog', [DndEquipmentController::class, 'catalog']);
 Route::get('/dnd/equipment/{index}', [DndEquipmentController::class, 'show']);
 
 // Rutas para la API de razas

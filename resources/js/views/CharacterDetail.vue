@@ -43,12 +43,12 @@
                             <button v-if="isOwner" type="button" class="secondary-button" :class="{ 'is-active': editMode }" :aria-pressed="editMode" @click="toggleEdit"><AppIcon name="edit" /> {{ editMode ? 'Listo' : 'Editar' }}</button>
                             <button v-if="isOwner && sheet.total_level < 20" type="button" class="primary-button" @click="pendingLevels ? continueLevelUps() : openLevelChooser()">{{ pendingLevels ? `Continuar · nivel ${sheet.total_level} de ${character.target_level}` : 'Subir de nivel' }}</button>
                             <button v-if="isOwner && editMode" type="button" class="danger-button" @click="deleteCharacter"><AppIcon name="trash" /> Eliminar</button>
-                            <button type="button" class="secondary-button" @click="exportJson">Exportar JSON</button>
+                            <button type="button" class="secondary-button" :disabled="printing" @click="printSheet">{{ printing ? 'Generando…' : 'Imprimir ficha' }}</button>
                         </div>
                     </div>
 
                     <div class="sheet-stats">
-                        <div class="sheet-stat"><strong>{{ sheet.total_level }}</strong><span>Nivel</span></div>
+                        <div class="sheet-stat"><strong>{{ sheet.total_level }}</strong><span><AppIcon name="star" /> Nivel</span></div>
 
                         <div class="sheet-stat sheet-stat--hp">
                             <template v-if="editMode">
@@ -67,26 +67,32 @@
                                     <button type="button" class="icon-button" aria-label="Recuperar 1 punto de golpe" @click="changeHp(1)">+</button>
                                 </div>
                             </template>
-                            <span>PG</span>
+                            <span><AppIcon name="heart" /> PG</span>
                         </div>
 
                         <div class="sheet-stat">
                             <strong>{{ sheet.armor_class.value }}</strong>
                             <small v-if="sheet.armor_class.base_label || sheet.armor_class.shield">{{ sheet.armor_class.base_label }}<template v-if="sheet.armor_class.shield"> {{ sheet.armor_class.base_label ? '+ escudo' : 'Escudo' }}</template></small>
-                            <span>CA</span>
+                            <span><AppIcon name="shield" /> CA</span>
                             <input v-if="editMode" class="stat-bonus" type="number" min="-10" max="20" :value="character.ac_bonus" aria-label="Bonificador manual a la CA" title="Bonificador manual" @change="savePatch({ ac_bonus: numberOrZero($event) })">
                         </div>
 
-                        <div class="sheet-stat is-rollable" role="button" tabindex="0" title="Tirar iniciativa" @click="rollCheck('Iniciativa', sheet.ability_scores.dexterity.modifier)" @keydown.enter.prevent="rollCheck('Iniciativa', sheet.ability_scores.dexterity.modifier)" @keydown.space.prevent="rollCheck('Iniciativa', sheet.ability_scores.dexterity.modifier)">
-                            <strong>{{ signed(sheet.ability_scores.dexterity.modifier) }}</strong><span>Iniciativa</span>
+                        <div class="sheet-stat is-rollable" role="button" tabindex="0" @click="rollCheck('Iniciativa', sheet.ability_scores.dexterity.modifier)" @keydown.enter.prevent="rollCheck('Iniciativa', sheet.ability_scores.dexterity.modifier)" @keydown.space.prevent="rollCheck('Iniciativa', sheet.ability_scores.dexterity.modifier)">
+                            <strong>{{ signed(sheet.ability_scores.dexterity.modifier) }}</strong><span><AppIcon name="dice" /> Iniciativa</span>
                         </div>
 
-                        <div class="sheet-stat"><strong>{{ signed(sheet.proficiency_bonus) }}</strong><span>Competencia</span></div>
+                        <div class="sheet-stat">
+                            <input v-if="editMode" class="stat-xp" type="number" min="0" max="300" step="5" :value="character.speed ?? 30" aria-label="Velocidad en pies" @change="savePatch({ speed: numberOrZero($event) })">
+                            <strong v-else>{{ character.speed ?? 30 }}<small class="stat-unit"> pies</small></strong>
+                            <span><AppIcon name="boot" /> Velocidad</span>
+                        </div>
+
+                        <div class="sheet-stat"><strong>{{ signed(sheet.proficiency_bonus) }}</strong><span><AppIcon name="star" /> Competencia</span></div>
 
                         <div class="sheet-stat">
                             <input v-if="editMode" class="stat-xp" type="number" min="0" :value="character.experience_points ?? 0" aria-label="Experiencia" @change="savePatch({ experience_points: numberOrZero($event) })">
                             <strong v-else>{{ character.experience_points ?? 0 }}</strong>
-                            <span>XP</span>
+                            <span><AppIcon name="scroll" /> XP</span>
                         </div>
                     </div>
                 </div>
@@ -96,7 +102,7 @@
             <section class="sheet-abilities" aria-label="Características, salvaciones y habilidades">
                 <article v-for="ability in abilityColumns" :key="ability.key" class="ability-column">
                     <div class="ability-head" :class="{ 'is-rollable': !editMode }" role="button" tabindex="0" :title="editMode ? '' : 'Tirar 1d20'" @click="!editMode && rollCheck(ability.name, ability.modifier)" @keydown.enter.prevent="!editMode && rollCheck(ability.name, ability.modifier)" @keydown.space.prevent="!editMode && rollCheck(ability.name, ability.modifier)">
-                        <span class="ability-name">{{ ability.name }}</span>
+                        <span class="ability-name"><AbilityIcon :name="ability.key" /> {{ ability.name }}</span>
                         <strong class="ability-mod">{{ signed(ability.modifier) }}</strong>
                         <small class="ability-score">{{ value(ability.effective_score) }}<template v-if="ability.custom_bonus"> ({{ ability.base_score }} {{ signed(ability.custom_bonus) }})</template></small>
                     </div>
@@ -127,8 +133,8 @@
                 <div class="sheet-col sheet-col--main">
                     <section class="sheet-section">
                         <div class="sheet-section-heading sheet-section-heading--action">
-                            <h2>Ataques</h2>
-                            <button v-if="isOwner" type="button" class="icon-button add-button" aria-label="Añadir ataque" title="Añadir ataque" @click="openAttack()"><AppIcon name="plus" /></button>
+                            <h2><AppIcon name="sword" /> Ataques</h2>
+                            <button v-if="isOwner" type="button" class="add-button" aria-label="Añadir ataque" title="Añadir ataque" @click="openAttack()"><AppIcon name="plus" /></button>
                         </div>
                         <ul v-if="character.attacks?.length" class="attack-list">
                             <li v-for="attack in character.attacks" :key="attack.id" class="attack-row">
@@ -152,8 +158,8 @@
 
                     <section class="sheet-section">
                         <div class="sheet-section-heading sheet-section-heading--action">
-                            <h2>Conjuros</h2>
-                            <button v-if="isOwner && editMode" type="button" class="icon-button add-button" aria-label="Añadir conjuro" title="Añadir conjuro" @click="showAddSpell = true"><AppIcon name="plus" /></button>
+                            <h2><AppIcon name="wand" /> Conjuros</h2>
+                            <button v-if="isOwner && editMode" type="button" class="add-button" aria-label="Añadir conjuro" title="Añadir conjuro" @click="showAddSpell = true"><AppIcon name="plus" /></button>
                         </div>
 
                         <div v-if="slotRows.length" class="slot-list">
@@ -165,24 +171,43 @@
                             </div>
                         </div>
 
+                        <div v-if="spellCount > 8" class="search-field spell-search">
+                            <AppIcon name="search" />
+                            <input v-model.trim="spellSearch" type="search" placeholder="Buscar conjuro..." aria-label="Buscar conjuro">
+                        </div>
+
                         <div v-if="spellGroups.length" class="spell-groups">
                             <div v-for="group in spellGroups" :key="group.level" class="spell-group">
                                 <h3>{{ group.label }}</h3>
-                                <ul class="spell-list">
-                                    <li v-for="spell in group.spells" :key="spell.id" :class="{ 'is-unprepared': canPrepare(spell) && !spell.is_prepared }">
+                                <ul class="attack-list spell-list">
+                                    <li v-for="spell in group.spells" :key="spell.id" class="attack-row spell-row" :class="{ 'is-unprepared': canPrepare(spell) && !spell.is_prepared, 'is-plain': spellPlain(spell) }">
                                         <button v-if="isOwner && canPrepare(spell)" type="button" class="spell-mark spell-mark--button" :aria-pressed="!!spell.is_prepared" :aria-label="`${spell.spell_name}: ${spell.is_prepared ? 'preparado' : 'sin preparar'}`" @click="togglePrepared(spell)">{{ spell.is_prepared ? '◆' : '◇' }}</button>
-                                        <span v-else class="spell-mark" aria-hidden="true">{{ canPrepare(spell) ? (spell.is_prepared ? '◆' : '◇') : '' }}</span>
-                                        <span class="spell-name">{{ spell.spell_name }}</span>
-                                        <button v-if="editMode && isOwner" type="button" class="chip-remove" :aria-label="`Quitar ${spell.spell_name}`" @click="removeSpell(spell)">×</button>
+                                        <span v-else-if="canPrepare(spell)" class="spell-mark" aria-hidden="true">{{ spell.is_prepared ? '◆' : '◇' }}</span>
+                                        <div class="attack-copy">
+                                            <strong>{{ spell.spell_name }}</strong>
+                                            <small v-if="spellSummary(spell)">{{ spellSummary(spell) }}</small>
+                                        </div>
+                                        <div class="attack-actions">
+                                            <template v-if="!editMode && spellRolls[spell.id]?.info">
+                                                <button v-if="spellRolls[spell.id].info.attack" type="button" class="secondary-button" @click="castAttack(spell)">Ataque {{ signed(spellRolls[spell.id].info.bonus) }}</button>
+                                                <select v-if="spellRolls[spell.id].info.kind === 'slot' && spellRolls[spell.id].info.entries.length > 1" v-model.number="spellRolls[spell.id].level" class="spell-level-select" aria-label="Nivel de espacio">
+                                                    <option v-for="entry in spellRolls[spell.id].info.entries" :key="entry.key" :value="entry.key">Nv {{ entry.key }}</option>
+                                                </select>
+                                                <button v-if="spellDice(spell)" type="button" class="secondary-button" @click="castDamage(spell)">Daño {{ spellDice(spell) }}</button>
+                                                <button v-if="spellDice(spell) && spellRolls[spell.id].info.attack" type="button" class="secondary-button" title="Daño crítico: dados dobles" @click="castDamage(spell, true)">Crít.</button>
+                                            </template>
+                                            <button v-if="editMode && isOwner" type="button" class="icon-button danger" :aria-label="`Quitar ${spell.spell_name}`" @click="removeSpell(spell)"><AppIcon name="trash" /></button>
+                                        </div>
                                     </li>
                                 </ul>
                             </div>
                         </div>
+                        <p v-else-if="spellSearch" class="sheet-empty">Ningún conjuro coincide.</p>
                         <p v-else class="sheet-empty">Sin conjuros.</p>
                     </section>
 
                     <section class="sheet-section">
-                        <div class="sheet-section-heading"><h2>Clases</h2></div>
+                        <div class="sheet-section-heading"><h2><AppIcon name="crown" /> Clases</h2></div>
                         <div v-if="character.character_classes?.length" class="sheet-class-grid">
                     <article v-for="characterClass in character.character_classes" :key="characterClass.id" class="sheet-detail-card">
                         <h3>{{ characterClass.class }}</h3>
@@ -202,8 +227,8 @@
                 <div class="sheet-col sheet-col--side">
                     <section class="sheet-section sheet-inventory">
                         <div class="sheet-section-heading sheet-section-heading--action">
-                            <h2>Equipo</h2>
-                            <button v-if="isOwner" type="button" class="icon-button add-button" aria-label="Añadir objeto" title="Añadir objeto" @click="showAddItem = true"><AppIcon name="plus" /></button>
+                            <h2><AppIcon name="bag" /> Equipo</h2>
+                            <button v-if="isOwner" type="button" class="add-button" aria-label="Añadir objeto" title="Añadir objeto" @click="showAddItem = true"><AppIcon name="plus" /></button>
                         </div>
                         <div v-if="character.inventory?.length" class="sheet-list">
                             <div v-for="item in character.inventory" :key="item.id" class="sheet-list-row sheet-inventory-row">
@@ -221,13 +246,21 @@
                         </div>
                         <p v-else class="sheet-empty">Sin objetos.</p>
                         <p v-if="inventoryError" class="error-message" role="alert">{{ inventoryError }}</p>
-                        <div v-if="character.currency" class="sheet-currency">
-                            <span v-for="coin in currencyEntries" :key="coin.key">{{ coin.value }} {{ coin.label }}</span>
+                        <div v-if="character.currency || isOwner" class="sheet-currency" :class="{ 'is-editable': isOwner }">
+                            <template v-if="isOwner">
+                                <label v-for="coin in currencyEntries" :key="coin.key" class="coin-field">
+                                    <span>{{ coin.label }}</span>
+                                    <input type="number" min="0" max="99999999" inputmode="numeric" :value="coin.value" :aria-label="`Monedas: ${coin.name}`" @change="saveCoin(coin.key, $event)">
+                                </label>
+                            </template>
+                            <template v-else>
+                                <span v-for="coin in currencyEntries" :key="coin.key">{{ coin.value }} {{ coin.label }}</span>
+                            </template>
                         </div>
                     </section>
 
                     <section class="sheet-section">
-                        <div class="sheet-section-heading"><h2>Competencias</h2></div>
+                        <div class="sheet-section-heading"><h2><AppIcon name="star" /> Competencias</h2></div>
                         <div v-for="group in otherProficiencies" :key="group.key" class="proficiency-group">
                             <h3>{{ group.label }}</h3>
                             <ul v-if="group.items.length" class="proficiency-chips">
@@ -245,7 +278,7 @@
                     </section>
 
                     <section class="sheet-section">
-                        <div class="sheet-section-heading"><h2>Historia</h2></div>
+                        <div class="sheet-section-heading"><h2><AppIcon name="book" /> Historia</h2></div>
                         <div class="sheet-story-grid">
                             <article v-for="field in storyFields" :key="field.key" class="sheet-detail-card">
                                 <h3>{{ field.label }}</h3>
@@ -352,17 +385,22 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import LevelUpWizard from '../components/LevelUpWizard.vue';
 import AppIcon from '../components/AppIcon.vue';
 import AddItemModal from '../components/AddItemModal.vue';
+import AbilityIcon from '../components/AbilityIcon.vue';
 import AddSpellModal from '../components/AddSpellModal.vue';
 import AttackModal from '../components/AttackModal.vue';
 import api from '../services/api';
 import { getCurrentUser } from '../services/auth';
 import { rollD20, rollDice } from '../services/dice';
+import { signed } from '../services/format';
 import { multiclassWarnings } from '../services/multiclass';
+import { downloadCharacterPdf } from '../services/characterPdf';
+import { fetchSpell, spellDamageOptions, pickEntry, rollSpellAttack, rollSpellDamage } from '../services/spellRolls';
+import { confirmDialog, notifyError } from '../services/feedback';
 
 const route = useRoute();
 const router = useRouter();
@@ -404,13 +442,13 @@ const hpRolls = ref({});
 const spellcastingSummary = ref(null);
 
 const currencyEntries = computed(() => {
-    if (!character.value?.currency) return [];
+    const currency = character.value?.currency ?? {};
     return [
-        { key: 'copper', label: 'PC', value: character.value.currency.copper },
-        { key: 'silver', label: 'PP', value: character.value.currency.silver },
-        { key: 'electrum', label: 'PE', value: character.value.currency.electrum },
-        { key: 'gold', label: 'PO', value: character.value.currency.gold },
-        { key: 'platinum', label: 'Platino', value: character.value.currency.platinum },
+        { key: 'copper', label: 'PC', name: 'cobre', value: currency.copper ?? 0 },
+        { key: 'silver', label: 'PP', name: 'plata', value: currency.silver ?? 0 },
+        { key: 'electrum', label: 'PE', name: 'electro', value: currency.electrum ?? 0 },
+        { key: 'gold', label: 'PO', name: 'oro', value: currency.gold ?? 0 },
+        { key: 'platinum', label: 'Platino', name: 'platino', value: currency.platinum ?? 0 },
     ];
 });
 
@@ -435,7 +473,6 @@ const storyFields = [
 ];
 
 function value(input) { return input === null || input === undefined || input === '' ? '—' : input; }
-function signed(input) { return input === null || input === undefined ? '—' : `${input >= 0 ? '+' : ''}${input}`; }
 
 async function loadCharacter(silent = false) {
     // En recargas silenciosas la ficha no se oculta (p. ej. al editar el inventario).
@@ -539,15 +576,9 @@ const newClassDetails = ref(null);
 const newClassSelections = ref({});
 const plannedClassNotice = ref('');
 
-const optionsOf = (choice) => (choice.from?.options ?? choice.from?.option_set?.options ?? [])
-    .map((option) => option.item ?? option)
-    .filter((item) => item?.index)
-    .map((item) => ({ index: item.index, name: item.name || item.index }));
-
 // Elecciones de competencias de la multiclase (p. ej. el bardo: una habilidad y un instrumento).
-const newClassChoices = computed(() => (newClassDetails.value?.multi_classing?.proficiency_choices || [])
-    .map((choice) => ({ choose: Number(choice.choose || 0), label: choice.desc, options: optionsOf(choice) }))
-    .filter((group) => group.choose > 0));
+const newClassChoices = computed(() => (newClassDetails.value?.multiclass_choice_groups || [])
+    .map((group) => ({ choose: group.choose, label: group.desc, options: group.options })));
 
 const newClassAutomatic = computed(() => (newClassDetails.value?.multi_classing?.proficiencies || [])
     .map((entry) => entry.name).filter(Boolean));
@@ -634,26 +665,18 @@ async function addMulticlassAndClose() {
     }
 }
 
-// Exporta los datos del personaje (sin datos privados del usuario) a un archivo JSON.
-function exportJson() {
-    const { user, ...data } = character.value;
-    const payload = {
-        format: 'dnd-campaign-manager/character@1',
-        exported_at: new Date().toISOString(),
-        owner: user?.username || null,
-        character: data,
-        sheet: sheet.value,
-    };
+// Genera la ficha en PDF con la plantilla oficial editable.
+const printing = ref(false);
 
-    const slug = String(character.value.name || 'personaje').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'personaje';
-    const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${slug}.json`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+async function printSheet() {
+    printing.value = true;
+    try {
+        await downloadCharacterPdf(character.value, sheet.value, character.value.user?.username);
+    } catch (error) {
+        notifyError(error.message || 'No se pudo generar la ficha.');
+    } finally {
+        printing.value = false;
+    }
 }
 
 // Inventario ---------------------------------------------------------------
@@ -663,11 +686,26 @@ async function inventoryAction(request) {
     catch (err) { inventoryError.value = err.response?.data?.message || 'No se pudo actualizar el inventario.'; }
 }
 
+async function saveCoin(key, event) {
+    const parsed = Number.parseInt(event.target.value, 10);
+    const value = Number.isFinite(parsed) ? Math.min(99999999, Math.max(0, parsed)) : 0;
+    event.target.value = value;
+    try {
+        const response = await api.put(`/characters/${character.value.id}/currency`, { [key]: value });
+        character.value.currency = response.data.currency;
+    } catch (err) {
+        notifyError(err.response?.data?.message || 'No se pudieron guardar las monedas.');
+        await refreshCharacter();
+    }
+}
+
 const changeQuantity = (item, delta) => inventoryAction(() => api.patch(`/characters/${character.value.id}/inventory/${item.id}`, { quantity: Math.max(1, item.quantity + delta) }));
 const toggleEquipped = (item, equipped) => inventoryAction(() => api.patch(`/characters/${character.value.id}/inventory/${item.id}`, { is_equipped: equipped }));
-const removeItem = (item) => (window.confirm(`¿Eliminar «${item.item_name}» del inventario?`)
-    ? inventoryAction(() => api.delete(`/characters/${character.value.id}/inventory/${item.id}`))
-    : null);
+const removeItem = async (item) => {
+    if (await confirmDialog(`¿Eliminar «${item.item_name}» del inventario?`)) {
+        await inventoryAction(() => api.delete(`/characters/${character.value.id}/inventory/${item.id}`));
+    }
+};
 
 async function onItemSaved() {
     showAddItem.value = false;
@@ -767,7 +805,7 @@ const numberOrNull = (event) => (event.target.value === '' ? null : Number(event
 const numberOrZero = (event) => (event.target.value === '' ? 0 : Number(event.target.value));
 
 async function deleteCharacter() {
-    if (!window.confirm(`¿Eliminar a «${character.value.name}» definitivamente? No se puede deshacer.`)) return;
+    if (!(await confirmDialog(`¿Eliminar a «${character.value.name}» definitivamente? No se puede deshacer.`))) return;
     actionError.value = '';
     try {
         await api.delete(`/characters/${character.value.id}`);
@@ -915,7 +953,7 @@ function damageLabel(attack) {
 
 function attackSummary(attack) {
     const parts = [];
-    if (attack.kind === 'save') parts.push(`Salvación ${ABILITY_SHORT[attack.save_ability] || ''} · CD ${attackDc(attack)}`);
+    if (attack.kind === 'save') parts.push(`TS ${ABILITY_SHORT[attack.save_ability] || ''} · CD ${attackDc(attack)}`);
     const damage = damageParts(attack);
     if (damage) parts.push(`${attack.damage_dice}${damage.modifier ? ` ${signed(damage.modifier)}` : ''} ${attack.damage_type || ''}`.trim());
     return parts.join(' · ') || ABILITY_SHORT[attack.ability];
@@ -940,7 +978,7 @@ async function onAttackSaved() {
 }
 
 async function removeAttack(attack) {
-    if (!window.confirm(`¿Eliminar el ataque «${attack.name}»?`)) return;
+    if (!(await confirmDialog(`¿Eliminar el ataque «${attack.name}»?`))) return;
     actionError.value = '';
     try {
         await api.delete(`/characters/${character.value.id}/attacks/${attack.id}`);
@@ -990,7 +1028,7 @@ async function togglePrepared(spell) {
 }
 
 async function removeSpell(spell) {
-    if (!window.confirm(`¿Quitar «${spell.spell_name}»?`)) return;
+    if (!(await confirmDialog(`¿Quitar «${spell.spell_name}»?`))) return;
     actionError.value = '';
     try {
         await api.delete(`/characters/${character.value.id}/spells/${spell.id}`);
@@ -1005,9 +1043,69 @@ async function onSpellAdded() {
     await refreshCharacter();
 }
 
+// Tiradas de conjuros: ataque (competencia + característica de lanzamiento), CD y daño, leídos de la API.
+const spellRolls = ref({});
+const CASTING_ABILITY = { bard: 'charisma', sorcerer: 'charisma', warlock: 'charisma', paladin: 'charisma', cleric: 'wisdom', druid: 'wisdom', ranger: 'wisdom', wizard: 'intelligence' };
+const SAVE_NAMES = { str: 'FUE', dex: 'DES', con: 'CON', int: 'INT', wis: 'SAB', cha: 'CAR' };
+
+// Los datos de cada conjuro se cargan solos al abrir la ficha.
+async function loadSpellRoll(spell) {
+    if (spellRolls.value[spell.id]) return;
+    spellRolls.value = { ...spellRolls.value, [spell.id]: { loading: true, info: null, level: 1 } };
+    let info = null;
+    let level = Number(spell.spell_level) || 1;
+    try {
+        const data = await fetchSpell(spell.spell_index);
+        const ability = CASTING_ABILITY[spell.source_class_index] || 'intelligence';
+        const bonus = (sheet.value.proficiency_bonus || 0) + (sheet.value.ability_scores[ability]?.modifier || 0);
+        const { kind, type, entries } = spellDamageOptions(data);
+        if (kind === 'character') level = sheet.value.total_level;
+
+        info = {
+            bonus, kind, type, entries,
+            attack: !!data.attack_type,
+            dc: data.dc ? 8 + bonus : null,
+            save: SAVE_NAMES[data.dc?.dc_type?.index] || data.dc?.dc_type?.name || '',
+            half: data.dc?.dc_success === 'half',
+        };
+    } catch { /* el conjuro se muestra sin tiradas */ }
+
+    spellRolls.value = { ...spellRolls.value, [spell.id]: { loading: false, info, level } };
+}
+
+watch(() => character.value?.spells, (list) => { (list || []).forEach(loadSpellRoll); }, { immediate: true });
+
+// Dados de daño según el nivel del personaje (trucos) o el espacio elegido (conjuros).
+const spellDice = (spell) => {
+    const state = spellRolls.value[spell.id];
+    return state?.info ? pickEntry(state.info.entries, state.level)?.dice || '' : '';
+};
+
+function spellSummary(spell) {
+    const info = spellRolls.value[spell.id]?.info;
+    if (!info) return '';
+    const parts = [];
+    if (info.attack) parts.push('Tirada de ataque');
+    if (info.dc) parts.push(`TS ${info.save} · CD ${info.dc}`);
+    const dice = spellDice(spell);
+    if (dice) parts.push(`${dice} ${info.type}${info.half ? ' (mitad si se supera)' : ''}`);
+    return parts.join(' · ');
+}
+
+const spellPlain = (spell) => !spellSummary(spell);
+
+const castAttack = (spell) => rollSpellAttack({ name: spell.spell_name, modifier: spellRolls.value[spell.id].info.bonus });
+const castDamage = (spell, critical = false) => rollSpellDamage({ name: spell.spell_name, dice: spellDice(spell), type: spellRolls.value[spell.id].info.type, critical });
+
+const spellSearch = ref('');
+const spellCount = computed(() => character.value?.spells?.length || 0);
+const plain = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
 const spellGroups = computed(() => {
     const groups = new Map();
+    const term = plain(spellSearch.value);
     for (const spell of character.value?.spells || []) {
+        if (term && !plain(spell.spell_name).includes(term)) continue;
         const level = spell.spell_level ?? 0;
         if (!groups.has(level)) groups.set(level, []);
         groups.get(level).push(spell);

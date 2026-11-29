@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Services\TurnOrder;
 use App\Http\Controllers\Controller;
 use App\Models\Combatant;
 use App\Models\Encounter;
@@ -241,6 +242,15 @@ class CombatantController extends Controller
             return response()->json([
                 'message' => 'No tienes acceso a este participante.',
             ], 404);
+        }
+
+        // Si tenía el turno, este pasa al siguiente combatiente en pie (sin cambiar de ronda).
+        $encounter = $combatant->encounter;
+        if ($encounter && (int) $encounter->current_combatant_id === (int) $combatant->id) {
+            [$next] = TurnOrder::next($encounter->combatants()->get(), $combatant->id);
+            $encounter->update([
+                'current_combatant_id' => $next && (int) $next->id !== (int) $combatant->id ? $next->id : null,
+            ]);
         }
 
         $combatant->delete();

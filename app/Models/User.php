@@ -13,7 +13,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['name', 'username', 'email', 'password'])]
+#[Fillable(['name', 'username', 'email', 'password', 'bio', 'play_style', 'favorite_class', 'show_characters'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -22,6 +22,24 @@ class User extends Authenticatable
 
     public const ROLE_USER = 'user';
     public const ROLE_ADMIN = 'admin';
+
+    /** Días que deben pasar entre dos cambios del nombre de usuario público. */
+    public const USERNAME_COOLDOWN_DAYS = 30;
+
+    public const PLAY_STYLES = ['narrativo', 'combate', 'exploracion', 'interpretacion', 'estrategia'];
+    public const CLASSES = ['barbarian', 'bard', 'cleric', 'druid', 'fighter', 'monk', 'paladin', 'ranger', 'rogue', 'sorcerer', 'warlock', 'wizard'];
+
+    /** Fecha a partir de la cual se puede volver a cambiar el nombre de usuario (null si ya se puede). */
+    public function usernameNextChangeAt(): ?\Illuminate\Support\Carbon
+    {
+        if (! $this->username_changed_at) {
+            return null;
+        }
+
+        $next = $this->username_changed_at->copy()->addDays(self::USERNAME_COOLDOWN_DAYS);
+
+        return $next->isFuture() ? $next : null;
+    }
 
     public function isAdmin(): bool
     {
@@ -112,6 +130,8 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'deactivated_at' => 'datetime',
+            'username_changed_at' => 'datetime',
+            'show_characters' => 'boolean',
             'password' => 'hashed',
         ];
     }

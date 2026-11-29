@@ -2,9 +2,6 @@
     <main class="character-create">
         <header class="page-header">
             <h1>Crear personaje</h1>
-            <p>
-                Sigue los pasos de arriba abajo: quién es, de dónde viene, qué sabe hacer y cómo es.{{ route.query.campaign_id ? ' Al terminar se pedirá añadirlo a la campaña seleccionada (si no eres su Dungeon Master, tendrá que aprobarlo).' : ' Podrás asignarlo a tus campañas más adelante.' }}
-            </p>
         </header>
 
         <p v-if="error" class="error-message" role="alert">{{ error }}</p>
@@ -16,17 +13,17 @@
                 <section class="creator-section">
                     <header class="creator-section-header">
                         <span class="creator-step">1</span>
-                        <div><h2>Identidad</h2><p>El nombre y el aspecto de tu personaje.</p></div>
+                        <div><h2>Identidad</h2></div>
                     </header>
                     <div class="creator-grid creator-grid--identity">
                         <div class="creator-portrait">
                             <div class="character-image-preview">
-                                <img v-if="imagePreview" :src="imagePreview" alt="Vista previa del retrato del personaje" />
+                                <img v-if="displayImage" :key="displayImage" :src="displayImage" alt="Vista previa del retrato del personaje" @error="raceImageFailed = true" />
                                 <span v-else aria-hidden="true">?</span>
                             </div>
                             <label for="character-image">Retrato (opcional)</label>
                             <input id="character-image" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" @change="onImageSelected" />
-                            <small>JPG, PNG o WebP. Máximo 2 MB.</small>
+                            <small>JPG, PNG o WebP. Máximo 2 MB.<template v-if="!imagePreview"> Sin retrato se usará la imagen de la raza.</template></small>
                             <button v-if="selectedImage" type="button" class="secondary-button" @click="removeSelectedImage">Quitar imagen</button>
                         </div>
                         <div class="form-group">
@@ -40,7 +37,7 @@
                 <section class="creator-section">
                     <header class="creator-section-header">
                         <span class="creator-step">2</span>
-                        <div><h2>Linaje</h2><p>Su raza y, si la tiene, su subraza.</p></div>
+                        <div><h2>Linaje</h2></div>
                     </header>
                     <div class="creator-grid">
                         <div class="form-group">
@@ -65,7 +62,7 @@
                 <section class="creator-section">
                     <header class="creator-section-header">
                         <span class="creator-step">3</span>
-                        <div><h2>Clases</h2><p>La principal empieza en nivel 1; añade niveles y otras clases si quieres.</p></div>
+                        <div><h2>Clases</h2></div>
                     </header>
 
                     <div class="class-plan">
@@ -137,7 +134,7 @@
                 <section class="creator-section">
                     <header class="creator-section-header">
                         <span class="creator-step">4</span>
-                        <div><h2>Trasfondo</h2><p>Lo que hacía tu personaje antes de la aventura.</p></div>
+                        <div><h2>Trasfondo</h2></div>
                     </header>
                     <div class="form-group">
                         <label for="character-background">Trasfondo</label>
@@ -152,7 +149,7 @@
                 <section class="creator-section ability-score-section">
                     <header class="creator-section-header">
                         <span class="creator-step">5</span>
-                        <div><h2>Características</h2><p>Las seis puntuaciones que definen lo que mejor sabe hacer.</p></div>
+                        <div><h2>Características</h2></div>
                     </header>
 
                     <div class="form-group method-group">
@@ -164,9 +161,8 @@
                         </select>
                     </div>
 
-                    <p v-if="newCharacter.ability_score_method === 'manual'" class="method-help">Introduce cada puntuación entre 1 y 20.</p>
-                    <div v-else-if="newCharacter.ability_score_method === 'standard_array'" class="standard-pool">
-                        <p class="method-help">Reparte estos seis valores como quieras, <strong>uno por característica</strong>. Los que ya has usado se atenúan.</p>
+                    <div v-if="newCharacter.ability_score_method === 'standard_array'" class="standard-pool">
+                        <p class="method-help">Un valor por característica.</p>
                         <div class="pool-chips" aria-label="Valores del array estándar">
                             <span v-for="value in STANDARD_ARRAY" :key="value" class="pool-chip" :class="{ 'is-used': !remainingStandard.includes(value) }">{{ value }}</span>
                         </div>
@@ -176,7 +172,7 @@
                         </div>
                     </div>
                     <template v-else-if="newCharacter.ability_score_method === 'point_buy'">
-                        <p class="method-help">Sube o baja cada característica con − y +. Todas empiezan en 8, tienes 27 puntos para repartir y el máximo es 15.</p>
+                        <p class="method-help">27 puntos · mínimo 8 · máximo 15.</p>
                         <p class="points-used" :class="{ 'is-over': pointBuyTotal !== null && pointBuyTotal > 27 }">
                             Puntos utilizados: <strong>{{ pointBuyTotal === null ? "—" : pointBuyTotal }} / 27</strong> · Restantes: <strong>{{ pointsLeft }}</strong>
                         </p>
@@ -185,7 +181,7 @@
 
                     <div class="ability-score-grid">
                         <div v-for="ability in abilities" :key="ability.key" class="ability-score-card">
-                            <h3>{{ ability.label }}</h3>
+                            <h3><AbilityIcon :name="ability.key" /> {{ ability.label }}</h3>
                             <div class="ability-inputs">
                                 <div class="form-group">
                                     <label :for="`score-${ability.key}`">Base</label>
@@ -220,7 +216,7 @@
                 <section class="creator-section">
                     <header class="creator-section-header">
                         <span class="creator-step">6</span>
-                        <div><h2>Personalidad</h2><p>Cómo piensa y cómo actúa.</p></div>
+                        <div><h2>Personalidad</h2></div>
                     </header>
                     <div class="creator-grid">
                         <div class="form-group">
@@ -246,7 +242,7 @@
                 <section class="creator-section">
                     <header class="creator-section-header">
                         <span class="creator-step">7</span>
-                        <div><h2>Historia y notas</h2><p>Todo lo demás que quieras recordar.</p></div>
+                        <div><h2>Historia y notas</h2></div>
                     </header>
                     <div class="form-group">
                         <label for="character-description">Descripción</label>
@@ -273,7 +269,7 @@
             <aside class="creator-summary" aria-label="Resumen del personaje">
                 <h2>Resumen</h2>
                 <div class="summary-portrait">
-                    <img v-if="imagePreview" :src="imagePreview" alt="" />
+                    <img v-if="displayImage" :key="displayImage" :src="displayImage" alt="" @error="raceImageFailed = true" />
                     <span v-else aria-hidden="true">{{ summary.name?.slice(0, 1)?.toUpperCase() || '?' }}</span>
                 </div>
                 <p class="summary-name">{{ summary.name || 'Sin nombre' }}</p>
@@ -281,11 +277,12 @@
                     <div><dt>Raza</dt><dd>{{ summary.race || '—' }}<template v-if="summary.subrace"> ({{ summary.subrace }})</template></dd></div>
                     <div><dt>Clase</dt><dd>{{ summary.className || '—' }}</dd></div>
                     <div><dt>Nivel</dt><dd>{{ summary.level || '—' }}</dd></div>
+                    <div><dt>Velocidad</dt><dd>{{ summary.speed }} pies</dd></div>
                     <div><dt>Trasfondo</dt><dd>{{ summary.background || '—' }}</dd></div>
                 </dl>
                 <ul class="summary-abilities">
                     <li v-for="ability in abilities" :key="ability.key">
-                        <span>{{ ability.label.slice(0, 3).toUpperCase() }}</span>
+                        <span><AbilityIcon :name="ability.key" /> {{ ability.label.slice(0, 3).toUpperCase() }}</span>
                         <strong>{{ effectiveScore(ability.key, ability.bonus) }}</strong>
                         <small>{{ abilityModifier(newCharacter[ability.key], newCharacter[ability.bonus]) }}</small>
                     </li>
@@ -298,8 +295,10 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
+import { defaultSpeed } from "../services/characterRules";
 import api from "../services/api";
 import AppIcon from "../components/AppIcon.vue";
+import AbilityIcon from "../components/AbilityIcon.vue";
 import { multiclassWarnings } from "../services/multiclass";
 
 const router = useRouter();
@@ -313,6 +312,13 @@ const messageIsError = ref(false);
 
 const selectedImage = ref(null);
 const imagePreview = ref("");
+const raceImageFailed = ref(false);
+
+// Imagen por defecto de la raza elegida: public/images/races/Elf.png, Gnome.png, Half-Elf.png...
+const raceImage = computed(() => (newCharacter.value.race_index
+    ? `/images/races/${newCharacter.value.race_index.split("-").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join("-")}.png`
+    : ""));
+const displayImage = computed(() => imagePreview.value || (raceImageFailed.value ? "" : raceImage.value));
 
 const allowedImageTypes = ["image/jpeg", "image/png", "image/webp"];
 
@@ -392,15 +398,7 @@ const createEmptyCharacter = () => ({
 
 const newCharacter = ref(createEmptyCharacter());
 
-const classChoiceGroups = computed(() => {
-    const groups = selectedClassDetails.value?.proficiency_choices ?? [];
-    return groups.map((group) => ({
-        choose: Number(group.choose || 0),
-        options: (group.from?.options || group.from?.option_set?.options || [])
-            .map((entry) => entry.item || entry)
-            .filter((item) => item?.index),
-    }));
-});
+const classChoiceGroups = computed(() => selectedClassDetails.value?.proficiency_choice_groups || []);
 
 const toggleClassProficiency = (groupIndex, proficiencyIndex, checked, maxChoices) => {
     const current = [...(selectedClassProficiencies.value[groupIndex] || [])];
@@ -617,6 +615,7 @@ const loadCharacterCatalogs = async () => {
 };
 
 const onRaceChange = async () => {
+    raceImageFailed.value = false;
     newCharacter.value.subrace_index = "";
     newCharacter.value.race = "";
     availableSubraces.value = [];
@@ -653,7 +652,7 @@ const onClassChange = async () => {
     try {
         const response = await api.get(`/dnd/classes/${newCharacter.value.class_index}`);
         selectedClassDetails.value = response.data;
-        selectedClassProficiencies.value = (response.data.proficiency_choices || []).map(() => []);
+        selectedClassProficiencies.value = (response.data.proficiency_choice_groups || []).map(() => []);
     } catch {
         classLoadingError.value = "No se pudieron cargar las competencias de esta clase.";
     } finally {
@@ -843,6 +842,7 @@ const summary = computed(() => ({
     className: nameOf(classes.value, newCharacter.value.class_index),
     level: newCharacter.value.level,
     background: nameOf(backgrounds.value, newCharacter.value.background_index),
+    speed: defaultSpeed(newCharacter.value.race_index, newCharacter.value.subrace_index),
 }));
 
 onMounted(() => {

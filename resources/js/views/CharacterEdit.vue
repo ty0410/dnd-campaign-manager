@@ -5,7 +5,6 @@
         <header class="page-heading">
             <p class="eyebrow">Editar personaje</p>
             <h1>{{ character?.name || 'Personaje' }}</h1>
-            <p class="muted">Cambia la historia, las notas, los puntos de golpe y el retrato. La clase, el nivel, la raza y las características se cambian con la subida de nivel.</p>
         </header>
 
         <p v-if="loading" class="state-message">Cargando personaje...</p>
@@ -62,6 +61,7 @@
 </template>
 
 <script setup>
+import { errorText } from '../services/format';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import api from '../services/api';
@@ -131,7 +131,7 @@ async function save() {
         }
         await router.push(`/characters/${route.params.id}`);
     } catch (err) {
-        message.value = Object.values(err.response?.data?.errors || {}).flat().join(' ') || err.response?.data?.message || 'No se pudieron guardar los cambios.';
+        message.value = errorText(err, 'No se pudieron guardar los cambios.');
         messageIsError.value = true;
     } finally { saving.value = false; }
 }

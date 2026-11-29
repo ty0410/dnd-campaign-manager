@@ -31,6 +31,7 @@
 </template>
 
 <script setup>
+import { errorText } from '../services/format';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import api from '../services/api';
 import AppIcon from './AppIcon.vue';
@@ -84,7 +85,7 @@ async function save() {
         }
         emit('saved');
     } catch (err) {
-        error.value = Object.values(err.response?.data?.errors || {}).flat().join(' ') || err.response?.data?.message || 'No se pudo guardar.';
+        error.value = errorText(err, 'No se pudo guardar.');
     } finally { saving.value = false; }
 }
 

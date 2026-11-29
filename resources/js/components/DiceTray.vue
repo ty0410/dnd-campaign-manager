@@ -1,8 +1,8 @@
 <template>
-    <div ref="root" class="dice-tray" :class="{ 'is-open': open, 'is-dragging': dragging }" :style="{ left: `${pos.x}px`, top: `${pos.y}px` }" role="region" aria-label="Bandeja de dados">
+    <div ref="root" class="dice-tray" :class="{ 'is-open': open, 'is-dragging': dragging }" :data-anchor="anchorName" :style="rootStyle" role="region" aria-label="Bandeja de dados">
         <!-- Cerrada: botón flotante -->
         <button v-if="!open" type="button" class="dice-tray-fab" aria-label="Abrir bandeja de dados" title="Dados (arrastra para mover)" @pointerdown="startDrag" @click="onFabClick">
-            <span aria-hidden="true">d20</span>
+            <span class="dice-tray-icon" aria-hidden="true"></span>
         </button>
 
         <!-- Abierta: panel -->
@@ -46,7 +46,7 @@
 </template>
 
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import AppIcon from './AppIcon.vue';
 import { rollD20, rollDice } from '../services/dice';
 
@@ -54,9 +54,14 @@ const DICE = [4, 6, 8, 10, 12, 20, 100];
 const MODES = [{ key: 'disadvantage', label: 'Desventaja' }, { key: 'normal', label: 'Normal' }, { key: 'advantage', label: 'Ventaja' }];
 const STORAGE_KEY = 'dnd_dice_tray';
 
+const FAB = 64; // lado del botón cerrado, en píxeles
+const MARGIN = 8;
+
 const root = ref(null);
 const open = ref(false);
-const pos = ref({ x: 0, y: 0 });
+const fab = ref({ x: 0, y: 0 }); // esquina superior izquierda del botón cerrado
+const anchor = ref({ right: true, bottom: true }); // esquina de la pantalla que se mantiene fija al abrir
+const view = ref({ w: window.innerWidth, h: window.innerHeight });
 const dragging = ref(false);
 const selectedDie = ref(20);
 const count = ref(1);
@@ -64,22 +69,32 @@ const modifier = ref(0);
 const mode = ref('normal');
 const history = ref([]);
 
+const anchorName = computed(() => `${anchor.value.bottom ? 'b' : 't'}${anchor.value.right ? 'r' : 'l'}`);
+
+// La bandeja crece desde la esquina más cercana del botón: al cerrarla, el dado vuelve exactamente a su sitio.
+const rootStyle = computed(() => ({
+    [anchor.value.right ? 'right' : 'left']: `${anchor.value.right ? view.value.w - (fab.value.x + FAB) : fab.value.x}px`,
+    [anchor.value.bottom ? 'bottom' : 'top']: `${anchor.value.bottom ? view.value.h - (fab.value.y + FAB) : fab.value.y}px`,
+}));
+
 let moved = false;
 let offset = { x: 0, y: 0 };
 let start = { x: 0, y: 0 };
 
-// Mantiene la bandeja dentro de la pantalla.
-function clamp() {
-    const width = root.value?.offsetWidth || 64;
-    const height = root.value?.offsetHeight || 64;
-    pos.value = {
-        x: Math.min(Math.max(8, pos.value.x), Math.max(8, window.innerWidth - width - 8)),
-        y: Math.min(Math.max(8, pos.value.y), Math.max(8, window.innerHeight - height - 8)),
+const clampFab = () => {
+    view.value = { w: window.innerWidth, h: window.innerHeight };
+    fab.value = {
+        x: Math.min(Math.max(MARGIN, fab.value.x), Math.max(MARGIN, view.value.w - FAB - MARGIN)),
+        y: Math.min(Math.max(MARGIN, fab.value.y), Math.max(MARGIN, view.value.h - FAB - MARGIN)),
     };
+};
+
+function setAnchor() {
+    anchor.value = { right: fab.value.x + FAB / 2 > view.value.w / 2, bottom: fab.value.y + FAB / 2 > view.value.h / 2 };
 }
 
 function save() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...pos.value, open: open.value })); } catch { /* sin almacenamiento */ }
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...fab.value, open: open.value })); } catch { /* sin almacenamiento */ }
 }
 
 function startDrag(event) {
@@ -95,13 +110,18 @@ function startDrag(event) {
 
 function onMove(event) {
     if (Math.abs(event.clientX - start.x) + Math.abs(event.clientY - start.y) > 4) moved = true;
-    pos.value = { x: event.clientX - offset.x, y: event.clientY - offset.y };
-    clamp();
+    const width = root.value.offsetWidth;
+    const height = root.value.offsetHeight;
+    const left = Math.min(Math.max(MARGIN, event.clientX - offset.x), Math.max(MARGIN, view.value.w - width - MARGIN));
+    const top = Math.min(Math.max(MARGIN, event.clientY - offset.y), Math.max(MARGIN, view.value.h - height - MARGIN));
+    // El botón ocupa la esquina anclada del panel.
+    fab.value = { x: anchor.value.right ? left + width - FAB : left, y: anchor.value.bottom ? top + height - FAB : top };
 }
 
 function stopDrag() {
     dragging.value = false;
     window.removeEventListener('pointermove', onMove);
+    if (!open.value) setAnchor();
     save();
 }
 
@@ -112,10 +132,20 @@ function onFabClick() {
 }
 
 async function toggle(next) {
+    if (next) setAnchor();
     open.value = next;
     await nextTick();
-    clamp();
+    if (next) keepPanelVisible();
     save();
+}
+
+// Si el panel se sale por el lado contrario al ancla, se desplaza lo justo.
+function keepPanelVisible() {
+    const rect = root.value?.getBoundingClientRect();
+    if (!rect) return;
+    const dy = rect.top < MARGIN ? MARGIN - rect.top : (rect.bottom > view.value.h - MARGIN ? view.value.h - MARGIN - rect.bottom : 0);
+    const dx = rect.left < MARGIN ? MARGIN - rect.left : (rect.right > view.value.w - MARGIN ? view.value.w - MARGIN - rect.right : 0);
+    if (dx || dy) fab.value = { x: fab.value.x + dx, y: fab.value.y + dy };
 }
 
 function roll() {
@@ -131,19 +161,19 @@ function roll() {
     history.value = [{ label: result.kind === 'd20' ? `d20${modifierValue ? (modifierValue > 0 ? `+${modifierValue}` : modifierValue) : ''}` : `${count.value}d${selectedDie.value}${modifierValue ? (modifierValue > 0 ? `+${modifierValue}` : modifierValue) : ''}`, total: result.total }, ...history.value].slice(0, 6);
 }
 
-function onResize() { clamp(); }
+function onResize() { clampFab(); setAnchor(); }
 
-onMounted(async () => {
+onMounted(() => {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch { /* ignora datos corruptos */ }
 
-    pos.value = saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)
+    view.value = { w: window.innerWidth, h: window.innerHeight };
+    fab.value = saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)
         ? { x: saved.x, y: saved.y }
-        : { x: window.innerWidth - 88, y: window.innerHeight - 96 };
+        : { x: view.value.w - FAB - 24, y: view.value.h - FAB - 32 };
+    clampFab();
+    setAnchor();
     open.value = !!saved?.open;
-
-    await nextTick();
-    clamp();
     window.addEventListener('resize', onResize);
 });
 

@@ -1,5 +1,6 @@
 <template>
     <section class="characters-page">
+        <BackgroundMedia file="fondo2.gif" />
         <header class="page-header page-header--split">
             <div>
                 <h1>Mis personajes</h1>
@@ -106,6 +107,8 @@
 </template>
 
 <script setup>
+import BackgroundMedia from '../components/BackgroundMedia.vue';
+import { normalize } from '../services/format';
 import { computed, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import api from '../services/api';
@@ -117,7 +120,6 @@ const search = ref('');
 const joining = ref(null);
 
 // Búsqueda sin distinguir mayúsculas ni acentos.
-const normalize = (text) => String(text ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const filteredCharacters = computed(() => {
     const term = normalize(search.value);
     if (!term) return characters.value;

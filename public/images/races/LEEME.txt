@@ -1,0 +1,9 @@
+Imágenes por defecto de cada raza (se usan si el personaje no tiene retrato propio).
+
+Coloca aquí archivos PNG con el nombre de la raza en inglés (como en la API), primera letra
+en mayúscula y guiones en las razas compuestas:
+
+  Human.png  Elf.png  Dwarf.png  Halfling.png  Gnome.png
+  Half-Elf.png  Half-Orc.png  Tiefling.png  Dragonborn.png
+
+Si falta una imagen, simplemente no se muestra ninguna. Tamaño recomendado: cuadrada, 512x512.

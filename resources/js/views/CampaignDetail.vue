@@ -24,7 +24,9 @@
                         </template>
                     </div>
                 </div>
-                <div v-if="isMaster" class="hero-actions">
+                <div class="hero-actions">
+                    <button class="ghost-button" type="button" :disabled="exportingPdf" @click="exportPdf"><AppIcon name="external" /> {{ exportingPdf ? 'Generando...' : 'Exportar PDF' }}</button>
+                    <template v-if="isMaster">
                     <button class="ghost-button" :class="{ 'is-active': editMode }" type="button" :aria-pressed="editMode" @click="editMode = !editMode"><AppIcon name="edit" /> {{ editMode ? 'Listo' : 'Editar campaña' }}</button>
                     <Transition name="tools">
                         <div v-if="editMode" class="hero-edit-tools">
@@ -32,6 +34,7 @@
                             <button class="ghost-button danger-button" type="button" @click="deleteCampaign"><AppIcon name="trash" /> Eliminar</button>
                         </div>
                     </Transition>
+                    </template>
                 </div>
             </header>
 
@@ -146,7 +149,6 @@
                             </div>
                         </div>
                         <p v-else class="empty-hint">Todavía no hay personajes asignados a esta campaña.</p>
-                        <RouterLink class="create-character-link" :to="{ name: 'character-create', query: { campaign_id: campaign.id } }">Crear un personaje nuevo <AppIcon name="external" /></RouterLink>
                     </section>
 
 
@@ -284,6 +286,7 @@
 </template>
 
 <script setup>
+import { confirmDialog, notifyError } from '../services/feedback';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import api from '../services/api';
@@ -295,6 +298,7 @@ import EncounterWizard from '../components/EncounterWizard.vue';
 import CampaignInfoModal from '../components/CampaignInfoModal.vue';
 import { ITEM_TYPES, formatDate } from '../services/campaignItems';
 import { groupMonsters } from '../services/monsters';
+import { downloadCampaignPdf } from '../services/campaignPdf';
 
 const route = useRoute();
 const router = useRouter();
@@ -410,7 +414,7 @@ function openEdit(type, item) { itemModal.value = { type, item }; }
 async function deleteItem(type, item) {
     const config = ITEM_TYPES[type];
     const name = item[config.nameKey];
-    if (!window.confirm(`¿Eliminar «${name}»? Esta acción no se puede deshacer.`)) return;
+    if (!(await confirmDialog(`¿Eliminar «${name}»? Esta acción no se puede deshacer.`))) return;
     error.value = '';
     try {
         await api.delete(`/${config.endpoint}/${item.id}`);
@@ -428,7 +432,7 @@ async function onInfoSaved(options = {}) {
 }
 
 async function deleteCampaign() {
-    if (!window.confirm(`¿Eliminar la campaña «${campaign.value.name}» con todo su contenido? No se puede deshacer.`)) return;
+    if (!(await confirmDialog(`¿Eliminar la campaña «${campaign.value.name}» con todo su contenido? No se puede deshacer.`))) return;
     try {
         await api.delete(`/campaigns/${campaign.value.id}`);
         await router.replace('/campaigns');
@@ -529,7 +533,7 @@ async function copyCode() {
 }
 
 async function renewCode() {
-    if (!window.confirm('¿Generar un código nuevo? El anterior dejará de funcionar.')) return;
+    if (!(await confirmDialog('¿Generar un código nuevo? El anterior dejará de funcionar.'))) return;
     try {
         const { data } = await api.post(`/campaigns/${route.params.id}/invite-code`);
         campaign.value = { ...campaign.value, invite_code: data.invite_code };
@@ -538,7 +542,7 @@ async function renewCode() {
 }
 
 async function removeCharacter(character) {
-    if (!window.confirm(`¿Retirar a «${character.name}» de la campaña? La ficha se conserva.`)) return;
+    if (!(await confirmDialog(`¿Retirar a «${character.name}» de la campaña? La ficha se conserva.`))) return;
     removingCharacter.value = character.id; error.value = '';
     try {
         await api.delete(`/campaigns/${route.params.id}/characters/${character.id}`);
@@ -559,6 +563,18 @@ const initial = (name) => name?.slice(0, 1)?.toUpperCase() || '?';
 function monsterSummary(encounter) {
     const groups = groupMonsters(encounter.combatants);
     return groups.length ? groups.map((group) => `${group.count} × ${group.name}`).join(' · ') : 'Sin monstruos.';
+}
+
+const exportingPdf = ref(false);
+async function exportPdf() {
+    exportingPdf.value = true;
+    try {
+        await downloadCampaignPdf({ campaign: campaign.value, characters: characters.value, npcs: npcs.value, locations: locations.value, sessions: sessions.value, encounters: encounters.value });
+    } catch (e) {
+        notifyError(e.message || 'No se pudo generar el PDF.');
+    } finally {
+        exportingPdf.value = false;
+    }
 }
 
 function onKeydown(event) {

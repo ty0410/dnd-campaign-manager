@@ -33,4 +33,10 @@ class DndSpellController extends Controller
 
         return response()->json($spell);
     }
+
+    /** Listado con campos extra para filtrar (nivel, escuela, tipo...). */
+    public function catalog()
+    {
+        return response()->json(['results' => $this->dndApiService->getSpellIndex()]);
+    }
 }

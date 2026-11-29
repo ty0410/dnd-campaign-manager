@@ -23,6 +23,13 @@
 
             <!-- PNJ -->
             <template v-else-if="type === 'npc'">
+                <section class="sheet-block">
+                    <h3>Características</h3>
+                    <ul v-if="npcAttributes.length" class="sheet-attributes">
+                        <li v-for="attribute in npcAttributes" :key="attribute.id"><span>{{ attribute.label }}</span><strong>{{ attribute.value }}</strong></li>
+                    </ul>
+                    <p v-else class="sheet-empty">{{ detailLoading ? 'Cargando...' : 'Sin características.' }}</p>
+                </section>
                 <dl class="sheet-facts">
                     <div v-if="item.race"><dt>Raza</dt><dd>{{ item.race }}</dd></div>
                     <div v-if="item.role"><dt>Papel</dt><dd>{{ item.role }}</dd></div>
@@ -45,10 +52,20 @@
 
             <!-- Personaje -->
             <template v-else-if="type === 'character'">
+                <ul class="sheet-abilities-grid" aria-label="Características">
+                    <li v-for="ability in abilityList" :key="ability.key">
+                        <span><AbilityIcon :name="ability.key" /> {{ ability.label }}</span>
+                        <strong>{{ ability.modifier }}</strong>
+                        <small>{{ ability.score }}</small>
+                    </li>
+                </ul>
                 <dl class="sheet-facts">
-                    <div><dt>Raza</dt><dd>{{ item.race || 'Sin raza' }}</dd></div>
+                    <div v-if="characterSheet"><dt>CA</dt><dd>{{ characterSheet.armor_class.value }}</dd></div>
+                    <div><dt>PG</dt><dd>{{ detail?.current_hit_points ?? item.current_hit_points ?? '—' }} / {{ detail?.maximum_hit_points ?? item.maximum_hit_points ?? '—' }}</dd></div>
+                    <div><dt>Velocidad</dt><dd>{{ detail?.speed ?? item.speed ?? 30 }} pies</dd></div>
                     <div><dt>Nivel</dt><dd>{{ item.level }}</dd></div>
                     <div v-if="classesLabel"><dt>Clase</dt><dd>{{ classesLabel }}</dd></div>
+                    <div><dt>Raza</dt><dd>{{ item.race || 'Sin raza' }}</dd></div>
                     <div v-if="item.user?.name"><dt>Jugador</dt><dd>{{ item.user.name }}</dd></div>
                 </dl>
                 <section v-if="item.description" class="sheet-block"><h3>Descripción</h3><p class="sheet-text">{{ item.description }}</p></section>
@@ -65,7 +82,10 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { signed } from '../services/format';
+import { computed, ref, watch } from 'vue';
+import api from '../services/api';
+import AbilityIcon from './AbilityIcon.vue';
 import { RouterLink } from 'vue-router';
 import AppIcon from './AppIcon.vue';
 import { groupMonsters } from '../services/monsters';
@@ -79,6 +99,36 @@ const props = defineProps({
     campaignId: { type: [Number, String], default: null },
 });
 defineEmits(['close', 'toggle', 'edit', 'delete', 'changed']);
+
+// Datos completos del personaje (CA y características calculadas) o del PNJ (sus características).
+const detail = ref(null);
+const npcAttributes = ref([]);
+const detailLoading = ref(false);
+
+watch(() => [props.type, props.item?.id], async ([type, id]) => {
+    detail.value = null;
+    npcAttributes.value = [];
+    if (!id || (type !== 'character' && type !== 'npc')) return;
+
+    detailLoading.value = true;
+    try {
+        if (type === 'character') {
+            detail.value = (await api.get(`/characters/${id}`)).data;
+        } else {
+            npcAttributes.value = (await api.get(`/npcs/${id}/detail`)).data.custom_attributes || [];
+        }
+    } catch { /* se muestran los datos básicos que ya vienen en la campaña */ }
+    finally { detailLoading.value = false; }
+}, { immediate: true });
+
+const characterSheet = computed(() => detail.value?.sheet || null);
+
+const ABILITIES = [['strength', 'FUE'], ['dexterity', 'DES'], ['constitution', 'CON'], ['intelligence', 'INT'], ['wisdom', 'SAB'], ['charisma', 'CAR']];
+const abilityList = computed(() => ABILITIES.map(([key, label]) => {
+    const fromSheet = characterSheet.value?.ability_scores?.[key];
+    const score = fromSheet?.effective_score ?? ((Number(props.item[key]) || 10) + (Number(props.item[`${key}_bonus`]) || 0));
+    return { key, label, score, modifier: signed(fromSheet?.modifier ?? Math.floor((score - 10) / 2)) };
+}));
 
 const kickers = { session: 'Sesión', location: 'Lugar', npc: 'Personaje no jugador', encounter: 'Encuentro de combate', character: 'Personaje' };
 

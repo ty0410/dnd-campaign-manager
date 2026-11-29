@@ -1,5 +1,7 @@
 <template>
-    <main class="auth-page">
+    <main class="auth-page auth-page--wide">
+        <BackgroundMedia />
+        <AuthGif name="register" />
         <h1>Crear cuenta</h1>
 
         <form @submit.prevent="register">
@@ -86,6 +88,8 @@
 </template>
 
 <script setup>
+import AuthGif from '../components/AuthGif.vue';
+import BackgroundMedia from '../components/BackgroundMedia.vue';
 import { ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import api from '../services/api';

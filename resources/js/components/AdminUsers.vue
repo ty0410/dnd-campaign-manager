@@ -1,21 +1,6 @@
 <template>
     <div class="admin-section">
-        <form class="admin-filters" role="search" @submit.prevent="list.load()">
-            <div class="search-field admin-search">
-                <AppIcon name="search" />
-                <input v-model.trim="filters.search" type="search" placeholder="Buscar por nombre, usuario o correo..." aria-label="Buscar usuarios">
-            </div>
-            <select v-model="filters.status" aria-label="Estado de la cuenta">
-                <option value="">Activos y de baja</option>
-                <option value="active">Solo activos</option>
-                <option value="deactivated">Solo de baja</option>
-            </select>
-            <select v-model="filters.sort" aria-label="Ordenar">
-                <option value="">Más recientes</option>
-                <option value="name">Nombre</option>
-                <option value="characters">Más personajes</option>
-            </select>
-        </form>
+        <AdminFilters v-model="filters" :fields="fields" />
 
         <p class="admin-count" aria-live="polite">{{ list.loading.value ? 'Buscando...' : `${list.total.value} usuario${list.total.value === 1 ? '' : 's'}` }}</p>
         <p v-if="message" class="success-message" role="status">{{ message }}</p>
@@ -23,12 +8,13 @@
 
         <div v-if="list.rows.value.length" class="admin-table-wrap">
             <table class="admin-table">
-                <thead><tr><th>Usuario</th><th>Correo</th><th>Contenido</th><th>Estado</th><th class="col-actions">Acciones</th></tr></thead>
+                <thead><tr><th>Usuario</th><th>Correo</th><th>Contenido</th><th>Registro</th><th>Estado</th><th class="col-actions">Acciones</th></tr></thead>
                 <tbody>
                     <tr v-for="user in list.rows.value" :key="user.id" :class="{ 'is-deactivated': user.deactivated_at }">
                         <td><div class="admin-cell-main"><UserAvatar :user="user" /><span class="admin-cell-stack"><strong>@{{ user.username }}</strong><small>{{ user.name }}</small></span></div></td>
                         <td>{{ user.email }}</td>
-                        <td>{{ user.characters_count }} personaje{{ user.characters_count === 1 ? '' : 's' }} · {{ user.mastered_campaigns_count }} campaña{{ user.mastered_campaigns_count === 1 ? '' : 's' }}</td>
+                        <td><div class="admin-counts"><span title="Personajes"><AppIcon name="npc" /> {{ user.characters_count }}</span><span title="Campañas dirigidas"><AppIcon name="crown" /> {{ user.mastered_campaigns_count }}</span></div></td>
+                        <td>{{ shortDate(user.created_at) }}</td>
                         <td><span class="tag" :class="user.deactivated_at ? 'tag--off' : 'tag--ok'">{{ user.deactivated_at ? 'De baja' : 'Activo' }}</span></td>
                         <td class="col-actions">
                             <button v-if="!user.deactivated_at" class="danger-button" type="button" :disabled="busyId === user.id" @click="deactivate(user)">Dar de baja</button>
@@ -41,19 +27,30 @@
         <p v-else-if="!list.loading.value" class="empty-hint">No hay usuarios que coincidan con los filtros.</p>
 
         <AdminPager :page="list.page.value" :last-page="list.lastPage.value" @go="list.goTo" />
-        <p class="muted admin-note">Dar de baja cierra sus sesiones y le impide iniciar sesión, pero conserva sus personajes y campañas. Se puede reactivar en cualquier momento.</p>
+        
     </div>
 </template>
 
 <script setup>
+import { confirmDialog } from '../services/feedback';
 import { onMounted, ref } from 'vue';
 import api from '../services/api';
 import { useAdminList } from '../services/adminList';
+import { shortDate } from '../services/format';
 import AppIcon from './AppIcon.vue';
+import AdminFilters from './AdminFilters.vue';
 import AdminPager from './AdminPager.vue';
 import UserAvatar from './UserAvatar.vue';
 
-const filters = ref({ search: '', status: '', sort: '' });
+const fields = [
+    { key: 'search', type: 'search', label: 'Buscar usuarios', placeholder: 'Nombre, usuario o correo...' },
+    { key: 'status', type: 'select', label: 'Estado', options: [{ value: '', label: 'Todos' }, { value: 'active', label: 'Activos' }, { value: 'deactivated', label: 'De baja' }] },
+    { key: 'content', type: 'select', label: 'Contenido', options: [{ value: '', label: 'Cualquiera' }, { value: 'with_characters', label: 'Con personajes' }, { value: 'without_characters', label: 'Sin personajes' }, { value: 'dm', label: 'Dungeon Masters' }] },
+    { key: 'from', type: 'date', label: 'Registro desde' },
+    { key: 'to', type: 'date', label: 'Registro hasta' },
+    { key: 'sort', type: 'select', label: 'Orden', options: [{ value: '', label: 'Más recientes' }, { value: 'oldest', label: 'Más antiguos' }, { value: 'name', label: 'Nombre' }, { value: 'username', label: 'Usuario' }, { value: 'characters', label: 'Más personajes' }, { value: 'campaigns', label: 'Más campañas' }] },
+];
+const filters = ref({ search: '', status: '', content: '', from: '', to: '', sort: '' });
 const list = useAdminList('/admin/users', filters);
 
 const message = ref('');
@@ -61,7 +58,7 @@ const actionError = ref('');
 const busyId = ref(null);
 
 async function change(user, action, question) {
-    if (question && !window.confirm(question)) return;
+    if (question && !(await confirmDialog(question))) return;
     busyId.value = user.id; message.value = ''; actionError.value = '';
     try {
         const { data } = await api.post(`/admin/users/${user.id}/${action}`);

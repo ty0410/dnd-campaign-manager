@@ -1,8 +1,27 @@
 <template>
     <div class="combat-manager">
+        <div class="turn-bar" :class="{ 'is-active': isActive }">
+            <template v-if="isActive">
+                <span class="turn-round">Ronda {{ encounter.round }}</span>
+                <span class="turn-now">Turno de <strong>{{ currentName }}</strong></span>
+                <button class="primary-button" type="button" :disabled="turnBusy" @click="turnAction('next-turn')">Siguiente turno</button>
+                <button class="secondary-button" type="button" :disabled="turnBusy" @click="finish">Terminar combate</button>
+            </template>
+            <template v-else-if="encounter.status === 'completed' && encounter.round > 0">
+                <span class="turn-round">Combate terminado</span>
+                <span class="turn-now">{{ encounter.round }} {{ encounter.round === 1 ? 'ronda' : 'rondas' }}</span>
+                <button class="secondary-button" type="button" :disabled="turnBusy || !sorted.length" @click="turnAction('start')">Reiniciar combate</button>
+            </template>
+            <template v-else>
+                <span class="turn-now">Pon la iniciativa de cada combatiente y empieza el combate.</span>
+                <button class="primary-button" type="button" :disabled="turnBusy || !sorted.length" @click="turnAction('start')">Empezar combate</button>
+            </template>
+        </div>
+
         <ul v-if="sorted.length" class="combatant-list">
-            <li v-for="combatant in sorted" :key="combatant.id" class="combatant" :class="{ 'is-defeated': combatant.is_defeated }">
+            <li v-for="combatant in sorted" :key="combatant.id" class="combatant" :class="{ 'is-defeated': combatant.is_defeated, 'is-current': isActive && combatant.id === encounter.current_combatant_id }" :aria-current="isActive && combatant.id === encounter.current_combatant_id ? 'true' : undefined">
                 <div class="combatant-head">
+                    <span v-if="isActive && combatant.id === encounter.current_combatant_id" class="turn-flag">Turno</span>
                     <strong>{{ combatant.name }}</strong>
                     <span class="tag">{{ kindLabel(combatant) }}</span>
                     <button class="icon-button dice-button" type="button" :aria-label="`Tirar iniciativa de ${combatant.name}`" title="Tirar iniciativa (d20 + Destreza)" @click="rollFor(combatant)">d20</button>
@@ -87,6 +106,8 @@ let monsterCatalog = null;
 </script>
 
 <script setup>
+import { errorText } from '../services/format';
+import { confirmDialog } from '../services/feedback';
 import { computed, ref } from 'vue';
 import api from '../services/api';
 import AppIcon from './AppIcon.vue';
@@ -98,9 +119,9 @@ const props = defineProps({
 });
 const emit = defineEmits(['changed']);
 
+// Los monstruos del catálogo se añaden desde el panel «Monstruos» del encuentro.
 const modes = [
     { key: 'character', label: 'Personaje' },
-    { key: 'monster', label: 'Monstruo' },
     { key: 'custom', label: 'Personalizado' },
 ];
 
@@ -123,6 +144,10 @@ const sorted = computed(() => [...(props.encounter.combatants || [])].sort((a, b
     const right = b.initiative ?? -1;
     return right - left || a.id - b.id;
 }));
+
+const isActive = computed(() => props.encounter.status === 'active');
+const currentName = computed(() => (props.encounter.combatants || []).find((combatant) => combatant.id === props.encounter.current_combatant_id)?.name || '—');
+const turnBusy = ref(false);
 
 const freeCharacters = computed(() => {
     const used = new Set((props.encounter.combatants || []).map((combatant) => combatant.character_id).filter(Boolean));
@@ -237,7 +262,7 @@ async function add() {
         form.value = blankForm(); monsterSearch.value = '';
         emit('changed');
     } catch (err) {
-        error.value = Object.values(err.response?.data?.errors || {}).flat().join(' ') || err.response?.data?.message || 'No se pudo añadir el combatiente.';
+        error.value = errorText(err, 'No se pudo añadir el combatiente.');
         // Si ya se crearon algunos, se refleja igualmente.
         emit('changed');
     } finally { adding.value = false; }
@@ -259,7 +284,7 @@ async function update(combatant, changes) {
         });
         emit('changed');
     } catch (err) {
-        error.value = Object.values(err.response?.data?.errors || {}).flat().join(' ') || err.response?.data?.message || 'No se pudo guardar el cambio.';
+        error.value = errorText(err, 'No se pudo guardar el cambio.');
         emit('changed');
     }
 }
@@ -270,8 +295,24 @@ function changeHp(combatant, event) {
     update(combatant, { hit_points: hitPoints, ...(hitPoints === 0 ? { is_defeated: true } : {}) });
 }
 
+// Empezar, pasar el turno o terminar el combate.
+async function turnAction(action) {
+    turnBusy.value = true; error.value = '';
+    try {
+        await api.post(`/encounters/${props.encounter.id}/${action}`);
+        emit('changed');
+    } catch (err) {
+        error.value = errorText(err, 'No se pudo actualizar el turno.');
+    } finally { turnBusy.value = false; }
+}
+
+async function finish() {
+    if (!(await confirmDialog('¿Terminar el combate? Podrás reiniciarlo después.'))) return;
+    await turnAction('end');
+}
+
 async function remove(combatant) {
-    if (!window.confirm(`¿Quitar a «${combatant.name}» del encuentro?`)) return;
+    if (!(await confirmDialog(`¿Quitar a «${combatant.name}» del encuentro?`))) return;
     busyId.value = combatant.id; error.value = '';
     try {
         await api.delete(`/combatants/${combatant.id}`);

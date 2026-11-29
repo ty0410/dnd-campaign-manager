@@ -26,6 +26,15 @@ class FriendshipController extends Controller
         ] : null;
     }
 
+    /** Número de solicitudes pendientes recibidas (insignia del menú). */
+    public function summary(Request $request)
+    {
+        return response()->json([
+            'incoming' => Friendship::where('status', Friendship::PENDING)
+                ->where('addressee_id', $request->user()->id)->count(),
+        ]);
+    }
+
     public function index(Request $request)
     {
         $me = $request->user()->id;

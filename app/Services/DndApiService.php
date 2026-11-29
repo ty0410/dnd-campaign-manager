@@ -8,15 +8,30 @@ class DndApiService
 {
     private string $baseUrl = 'https://www.dnd5eapi.co/api/2014';
 
+    /** GET a la API y devuelve el JSON; lanza excepción si falla. */
+    private function fetch(string $path, int $timeout = 15): array
+    {
+        return Http::timeout($timeout)->get($this->baseUrl . $path)->throw()->json();
+    }
+
+    /** Igual que fetch(), pero devuelve null si el recurso no existe (404). */
+    private function fetchOrNull(string $path): ?array
+    {
+        $response = Http::timeout(15)->get($this->baseUrl . $path);
+
+        if ($response->notFound()) {
+            return null;
+        }
+
+        return $response->throw()->json();
+    }
+
     /**
      * Obtiene la lista de monstruos.
      */
     public function getMonsters(): array
     {
-        return Http::timeout(15)
-            ->get($this->baseUrl . '/monsters')
-            ->throw()
-            ->json();
+        return $this->fetch('/monsters');
     }
 
     /**
@@ -24,16 +39,7 @@ class DndApiService
      */
     public function getMonster(string $index): ?array
     {
-        $response = Http::timeout(15)
-            ->get($this->baseUrl . '/monsters/' . $index);
-
-        if ($response->notFound()) {
-            return null;
-        }
-
-        $response->throw();
-
-        return $response->json();
+        return $this->fetchOrNull('/monsters/' . $index);
     }
 
     /**
@@ -41,10 +47,7 @@ class DndApiService
      */
     public function getSpells(): array
     {
-        return Http::timeout(15)
-            ->get($this->baseUrl . '/spells')
-            ->throw()
-            ->json();
+        return $this->fetch('/spells');
     }
 
     /**
@@ -52,16 +55,7 @@ class DndApiService
      */
     public function getSpell(string $index): ?array
     {
-        $response = Http::timeout(15)
-            ->get($this->baseUrl . '/spells/' . $index);
-
-        if ($response->notFound()) {
-            return null;
-        }
-
-        $response->throw();
-
-        return $response->json();
+        return $this->fetchOrNull('/spells/' . $index);
     }
 
     /**
@@ -69,27 +63,92 @@ class DndApiService
      */
     public function getClasses(): array
     {
-        return Http::timeout(15)
-            ->get($this->baseUrl . '/classes')
-            ->throw()
-            ->json();
+        return $this->fetch('/classes');
     }
 
     /**
-     * Obtiene una clase por su identificador.
+     * Obtiene una clase por su identificador, con las elecciones de competencias normalizadas.
      */
     public function getClass(string $index): ?array
     {
-        $response = Http::timeout(15)
-            ->get($this->baseUrl . '/classes/' . $index);
+        $class = \Illuminate\Support\Facades\Cache::remember('dnd_class_' . $index, now()->addDay(), function () use ($index) {
+            return $this->fetchOrNull('/classes/' . $index);
+        });
 
-        if ($response->notFound()) {
+        if (! $class) {
             return null;
         }
 
-        $response->throw();
+        $class['proficiency_choice_groups'] = $this->normalizeChoices($class['proficiency_choices'] ?? []);
+        $class['multiclass_choice_groups'] = $this->normalizeChoices(data_get($class, 'multi_classing.proficiency_choices', []));
 
-        return $response->json();
+        return $class;
+    }
+
+    /**
+     * Convierte las elecciones de la API (opciones directas, anidadas o categorías de equipo)
+     * en grupos simples: {desc, choose, options:[{index,name}]}.
+     */
+    public function normalizeChoices(array $choices): array
+    {
+        $groups = [];
+        foreach ($choices as $choice) {
+            $choose = (int) ($choice['choose'] ?? 0);
+            $options = $this->choiceOptions($choice['from'] ?? [], 0);
+            if ($choose > 0 && $options) {
+                $groups[] = [
+                    'desc' => $choice['desc'] ?? '',
+                    'choose' => $choose,
+                    'options' => array_values($options),
+                ];
+            }
+        }
+
+        return $groups;
+    }
+
+    private function choiceOptions(array $from, int $depth): array
+    {
+        $found = [];
+        if ($depth > 3) {
+            return $found;
+        }
+
+        if (($from['option_set_type'] ?? null) === 'equipment_category' && ! empty($from['equipment_category']['index'])) {
+            foreach ($this->getEquipmentCategoryItems($from['equipment_category']['index']) as $item) {
+                $found[$item['index']] = $item;
+            }
+        }
+
+        foreach (($from['options'] ?? []) as $option) {
+            $item = $option['item'] ?? null;
+            if (! $item && ! empty($option['index'])) {
+                $item = $option;
+            }
+            if ($item && ! empty($item['index'])) {
+                $found[$item['index']] = ['index' => $item['index'], 'name' => $item['name'] ?? $item['index']];
+            }
+            if (! empty($option['choice']['from'])) {
+                $found += $this->choiceOptions($option['choice']['from'], $depth + 1);
+            }
+        }
+
+        return $found;
+    }
+
+    /** Elementos de una categoría de equipo (p. ej. instrumentos musicales). */
+    public function getEquipmentCategoryItems(string $category): array
+    {
+        return \Illuminate\Support\Facades\Cache::remember('dnd_equipment_category_' . $category, now()->addDay(), function () use ($category) {
+            $response = Http::timeout(15)->get($this->baseUrl . '/equipment-categories/' . $category);
+            if (! $response->successful()) {
+                return [];
+            }
+
+            return collect($response->json('equipment', []))
+                ->map(fn ($item) => ['index' => $item['index'], 'name' => $item['name'] ?? $item['index']])
+                ->values()->all();
+        }) ?: [];
     }
 
     /** Lista los conjuros disponibles para una clase en la API 2014. */
@@ -198,10 +257,7 @@ class DndApiService
      */
     public function getEquipment(): array
     {
-        return Http::timeout(15)
-            ->get($this->baseUrl . '/equipment')
-            ->throw()
-            ->json();
+        return $this->fetch('/equipment');
     }
 
     /**
@@ -209,16 +265,7 @@ class DndApiService
      */
     public function getEquipmentItem(string $index): ?array
     {
-        $response = Http::timeout(15)
-            ->get($this->baseUrl . '/equipment/' . $index);
-
-        if ($response->notFound()) {
-            return null;
-        }
-
-        $response->throw();
-
-        return $response->json();
+        return $this->fetchOrNull('/equipment/' . $index);
     }
 
     /**
@@ -226,10 +273,7 @@ class DndApiService
      */
     public function getRaces(): array
     {
-        return Http::timeout(15)
-            ->get($this->baseUrl . '/races')
-            ->throw()
-            ->json();
+        return $this->fetch('/races');
     }
 
     /**
@@ -237,16 +281,7 @@ class DndApiService
      */
     public function getRace(string $index): ?array
     {
-        $response = Http::timeout(15)
-            ->get($this->baseUrl . '/races/' . $index);
-
-        if ($response->notFound()) {
-            return null;
-        }
-
-        $response->throw();
-
-        return $response->json();
+        return $this->fetchOrNull('/races/' . $index);
     }
 
     /**
@@ -254,10 +289,7 @@ class DndApiService
      */
     public function getSubraces(): array
     {
-        return Http::timeout(15)
-            ->get($this->baseUrl . '/subraces')
-            ->throw()
-            ->json();
+        return $this->fetch('/subraces');
     }
 
     /**
@@ -265,16 +297,7 @@ class DndApiService
      */
     public function getSubrace(string $index): ?array
     {
-        $response = Http::timeout(15)
-            ->get($this->baseUrl . '/subraces/' . $index);
-
-        if ($response->notFound()) {
-            return null;
-        }
-
-        $response->throw();
-
-        return $response->json();
+        return $this->fetchOrNull('/subraces/' . $index);
     }
 
     /**
@@ -282,10 +305,7 @@ class DndApiService
      */
     public function getBackgrounds(): array
     {
-        return Http::timeout(15)
-            ->get($this->baseUrl . '/backgrounds')
-            ->throw()
-            ->json();
+        return $this->fetch('/backgrounds');
     }
 
     /**
@@ -293,15 +313,89 @@ class DndApiService
      */
     public function getBackground(string $index): ?array
     {
-        $response = Http::timeout(15)
-            ->get($this->baseUrl . '/backgrounds/' . $index);
+        return $this->fetchOrNull('/backgrounds/' . $index);
+    }
 
-        if ($response->notFound()) {
-            return null;
+    // ---- Índices enriquecidos para filtrar en la consulta de reglas -----------------
+    // La API solo lista nombres; para filtrar por nivel, escuela, CR, tipo, etc. hay que
+    // leer cada ficha. Se hace una vez en paralelo y se guarda una semana.
+
+    public function getMonsterIndex(): array
+    {
+        return $this->enrichedIndex('monsters', fn ($d) => [
+            'cr' => $d['challenge_rating'] ?? 0,
+            'type' => $d['type'] ?? '',
+            'size' => $d['size'] ?? '',
+        ]);
+    }
+
+    public function getSpellIndex(): array
+    {
+        return $this->enrichedIndex('spells', fn ($d) => [
+            'level' => $d['level'] ?? 0,
+            'school' => $d['school']['index'] ?? '',
+            'concentration' => (bool) ($d['concentration'] ?? false),
+            'ritual' => (bool) ($d['ritual'] ?? false),
+            'classes' => array_column($d['classes'] ?? [], 'index'),
+            'attack' => ! empty($d['attack_type']),
+            'save' => $d['dc']['dc_type']['index'] ?? null,
+        ]);
+    }
+
+    public function getEquipmentIndex(): array
+    {
+        return $this->enrichedIndex('equipment', function ($d) {
+            $category = $d['equipment_category']['index'] ?? '';
+            $armor = $d['armor_category'] ?? null;
+
+            return [
+                'group' => $armor === 'Shield' ? 'shield' : $category,
+                'sub' => $d['weapon_category'] ?? $armor ?? $d['gear_category']['name'] ?? $d['tool_category'] ?? $d['vehicle_category'] ?? '',
+                'melee' => ($d['weapon_range'] ?? null),
+            ];
+        });
+    }
+
+    /**
+     * Lista de un recurso con campos extra sacados de cada ficha.
+     *
+     * @param  callable(array): array  $pick
+     */
+    private function enrichedIndex(string $resource, callable $pick): array
+    {
+        $key = 'dnd_index_'.$resource;
+
+        if ($cached = \Illuminate\Support\Facades\Cache::get($key)) {
+            return $cached;
         }
 
-        $response->throw();
+        @set_time_limit(180);
 
-        return $response->json();
+        $list = Http::timeout(20)->get($this->baseUrl.'/'.$resource)->throw()->json('results', []);
+        $rows = [];
+        $complete = true;
+
+        foreach (array_chunk($list, 30) as $batch) {
+            $responses = Http::pool(fn (\Illuminate\Http\Client\Pool $pool) => array_map(
+                fn ($item) => $pool->as($item['index'])->timeout(20)->get($this->baseUrl.'/'.$resource.'/'.$item['index']),
+                $batch
+            ));
+
+            foreach ($batch as $item) {
+                $response = $responses[$item['index']] ?? null;
+                $detail = $response instanceof \Illuminate\Http\Client\Response && $response->successful() ? $response->json() : null;
+
+                if ($detail === null) {
+                    $complete = false;
+                }
+
+                $rows[] = ['index' => $item['index'], 'name' => $item['name']] + ($detail ? $pick($detail) : []);
+            }
+        }
+
+        // Si alguna ficha falló, se guarda poco tiempo para reintentarlo pronto.
+        \Illuminate\Support\Facades\Cache::put($key, $rows, $complete ? now()->addWeek() : now()->addMinutes(5));
+
+        return $rows;
     }
 }

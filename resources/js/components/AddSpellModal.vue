@@ -81,6 +81,7 @@ let allSpells = null;
 </script>
 
 <script setup>
+import { errorText, normalize } from '../services/format';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import api from '../services/api';
 import AppIcon from './AppIcon.vue';
@@ -118,7 +119,6 @@ const loadingDetail = ref(false);
 const saving = ref(false);
 const error = ref('');
 
-const normalize = (text) => String(text ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const ownedSet = computed(() => new Set(props.owned));
 const isOwned = (entry) => ownedSet.value.has(entry.index);
 
@@ -241,7 +241,7 @@ async function save() {
         await api.post(`/characters/${props.characterId}/spells`, { spell_indexes: [...selected.value], list_class: listClass });
         emit('saved');
     } catch (err) {
-        error.value = Object.values(err.response?.data?.errors || {}).flat().join(' ') || err.response?.data?.message || 'No se pudo añadir el conjuro.';
+        error.value = errorText(err, 'No se pudo añadir el conjuro.');
     } finally { saving.value = false; }
 }
 

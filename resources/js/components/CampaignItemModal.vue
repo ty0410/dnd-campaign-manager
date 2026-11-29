@@ -3,7 +3,6 @@
         <form class="modal" role="dialog" aria-modal="true" aria-labelledby="item-modal-title" @submit.prevent="save">
             <button class="modal-close" type="button" aria-label="Cerrar" @click="$emit('close')"><AppIcon name="x" /></button>
             <h2 id="item-modal-title">{{ item ? config.label : `Nuevo: ${config.label.toLowerCase()}` }}</h2>
-            <p v-if="type === 'encounter'" class="modal-lead">Por ahora los encuentros son siempre de combate.</p>
 
             <template v-for="field in config.fields" :key="field.key">
                 <label :for="`field-${field.key}`">{{ field.label }}</label>

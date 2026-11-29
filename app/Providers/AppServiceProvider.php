@@ -19,6 +19,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // El enlace del correo apunta a la pantalla de restablecimiento del frontend Vue.
+        \Illuminate\Auth\Notifications\ResetPassword::createUrlUsing(
+            fn ($user, string $token) => rtrim(config('app.url'), '/')
+                .'/reset-password?token='.$token.'&email='.urlencode($user->getEmailForPasswordReset())
+        );
     }
 }

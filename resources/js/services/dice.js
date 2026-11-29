@@ -5,7 +5,7 @@ export const diceState = reactive({ open: false, result: null, request: null });
 
 const roll = (sides) => Math.floor(Math.random() * sides) + 1;
 
-export const signed = (value) => (Number(value) >= 0 ? `+${Number(value)}` : `${Number(value)}`);
+export { signed } from './format';
 
 /**
  * Tirada de d20 con modificador. mode: 'normal' | 'advantage' | 'disadvantage'.

@@ -1,0 +1,10 @@
+Fondo animado del Dashboard y de las pantallas de acceso (inicio de sesión y registro).
+
+Guarda aquí UN archivo con uno de estos nombres:
+  fondo.mp4   (recomendado: pesa menos que un GIF)
+  fondo.webm
+  fondo.gif
+  fondo.jpg
+  fondo.png
+
+Si no hay ninguno, la página se ve con el fondo normal.

@@ -65,9 +65,21 @@ class AdminController extends Controller
             default => null,
         };
 
+        match ($request->query('content')) {
+            'with_characters' => $query->has('characters'),
+            'without_characters' => $query->doesntHave('characters'),
+            'dm' => $query->has('masteredCampaigns'),
+            default => null,
+        };
+
+        $this->createdBetween($query, $request);
+
         match ($request->query('sort')) {
             'name' => $query->orderBy('name'),
+            'username' => $query->orderBy('username'),
             'characters' => $query->orderByDesc('characters_count')->orderBy('name'),
+            'campaigns' => $query->orderByDesc('mastered_campaigns_count')->orderBy('name'),
+            'oldest' => $query->oldest('id'),
             default => $query->latest('id'),
         };
 
@@ -139,9 +151,29 @@ class AdminController extends Controller
             default => null,
         };
 
+        if ($race = $this->term($request->query('race'))) {
+            $query->where('race', 'like', $this->like($race));
+        }
+
+        if ($class = $this->term($request->query('class'))) {
+            $query->whereHas('characterClasses', fn ($q) => $q->where('class_index', $class));
+        }
+
+        if (is_numeric($request->query('level_min'))) {
+            $query->where('level', '>=', (int) $request->query('level_min'));
+        }
+
+        if (is_numeric($request->query('level_max'))) {
+            $query->where('level', '<=', (int) $request->query('level_max'));
+        }
+
+        $this->createdBetween($query, $request);
+
         match ($request->query('sort')) {
             'name' => $query->orderBy('name'),
             'level' => $query->orderByDesc('level')->orderBy('name'),
+            'level_asc' => $query->orderBy('level')->orderBy('name'),
+            'oldest' => $query->oldest('id'),
             default => $query->latest('id'),
         };
 
@@ -217,9 +249,24 @@ class AdminController extends Controller
             });
         }
 
+        if ($master = $this->term($request->query('master'))) {
+            $like = $this->like($master);
+            $query->whereHas('master', fn ($q) => $q->where('name', 'like', $like)->orWhere('username', 'like', $like));
+        }
+
+        match ($request->query('content')) {
+            'with_characters' => $query->has('characters'),
+            'without_characters' => $query->doesntHave('characters'),
+            default => null,
+        };
+
+        $this->createdBetween($query, $request);
+
         match ($request->query('sort')) {
             'name' => $query->orderBy('name'),
             'characters' => $query->orderByDesc('characters_count')->orderBy('name'),
+            'members' => $query->orderByDesc('users_count')->orderBy('name'),
+            'oldest' => $query->oldest('id'),
             default => $query->latest('id'),
         };
 
@@ -294,7 +341,7 @@ class AdminController extends Controller
         return response()->json(
             User::where('role', User::ROLE_ADMIN)
                 ->orderBy('name')
-                ->get(['id', 'name', 'username', 'email', 'created_at'])
+                ->get(['id', 'name', 'username', 'email', 'created_at', 'avatar_path'])
         );
     }
 
@@ -344,5 +391,17 @@ class AdminController extends Controller
     private function like(string $term): string
     {
         return '%' . addcslashes($term, '\\%_') . '%';
+    }
+
+    /** Filtra por fecha de creación con los parámetros `from` y `to` (AAAA-MM-DD). */
+    private function createdBetween($query, Request $request): void
+    {
+        foreach (['from' => '>=', 'to' => '<='] as $param => $operator) {
+            $value = $request->query($param);
+
+            if (is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+                $query->whereDate('created_at', $operator, $value);
+            }
+        }
     }
 }

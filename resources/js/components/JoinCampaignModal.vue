@@ -16,6 +16,7 @@
 </template>
 
 <script setup>
+import { errorText } from '../services/format';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import api from '../services/api';
 import AppIcon from './AppIcon.vue';
@@ -37,7 +38,7 @@ async function submit() {
         const { data } = await api.post('/campaign-join', { code: code.value, character_id: props.characterId });
         emit('sent', data.message);
     } catch (err) {
-        error.value = Object.values(err.response?.data?.errors || {}).flat().join(' ') || err.response?.data?.message || 'No se pudo enviar la solicitud.';
+        error.value = errorText(err, 'No se pudo enviar la solicitud.');
     } finally { sending.value = false; }
 }
 

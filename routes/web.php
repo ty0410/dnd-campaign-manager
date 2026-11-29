@@ -2,7 +2,6 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::view('/test-api', 'test-api');
 Route::view('/vue-test', 'vue-test');
 
 // Vue Router gestiona las páginas del frontend; Laravel entrega la aplicación

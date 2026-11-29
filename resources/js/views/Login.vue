@@ -1,5 +1,7 @@
 <template>
     <main class="auth-page">
+        <BackgroundMedia />
+        <AuthGif name="login" />
         <h1>Iniciar sesión</h1>
 
         <form @submit.prevent="login">
@@ -36,13 +38,16 @@
             {{ message }}
         </p>
 
-        <RouterLink to="/register">
-            Crear una cuenta
-        </RouterLink>
+        <p class="auth-links">
+            <RouterLink to="/forgot-password">¿Olvidaste tu contraseña?</RouterLink>
+            <RouterLink to="/register">Crear una cuenta</RouterLink>
+        </p>
     </main>
 </template>
 
 <script setup>
+import AuthGif from '../components/AuthGif.vue';
+import BackgroundMedia from '../components/BackgroundMedia.vue';
 // Importamos las funciones necesarias de Vue y Vue Router para manejar el estado y la navegación
 import { ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';

@@ -15,6 +15,13 @@ class Encounter extends Model
         'description',
         'type',
         'status',
+        'round',
+        'current_combatant_id',
+    ];
+
+    protected $casts = [
+        'round' => 'integer',
+        'current_combatant_id' => 'integer',
     ];
 
     /**

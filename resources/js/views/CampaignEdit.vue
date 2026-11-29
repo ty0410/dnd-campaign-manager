@@ -1,7 +1,7 @@
 <template>
     <main class="campaign-edit-page">
         <RouterLink class="back-link" :to="`/campaigns/${route.params.id}`"><AppIcon name="back" /> Volver a la campaña</RouterLink>
-        <header class="page-heading"><p class="eyebrow">Configuración</p><h1>Editar campaña</h1><p class="muted">Modifica la información de tu aventura y todo lo que contiene.</p></header>
+        <header class="page-heading"><h1>Editar campaña</h1></header>
         <p v-if="loading" class="state-message">Cargando campaña...</p>
         <p v-if="error" class="error-message">{{ error }}</p>
         <form v-if="!loading && campaign" class="edit-panel" @submit.prevent="saveCampaign">
@@ -29,6 +29,7 @@
 </template>
 
 <script setup>
+import { confirmDialog } from '../services/feedback';
 import { computed, onMounted, ref } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import api from '../services/api';
@@ -95,7 +96,7 @@ async function saveCampaign() {
 }
 
 async function removeImage() {
-    if (!window.confirm('¿Quieres eliminar la imagen de portada de esta campaña?')) return;
+    if (!(await confirmDialog('¿Quieres eliminar la imagen de portada de esta campaña?'))) return;
     try {
         const response = await api.delete(`/campaigns/${route.params.id}/image`);
         campaign.value = response.data.campaign;

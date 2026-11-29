@@ -61,6 +61,7 @@
 </template>
 
 <script setup>
+import { errorText, signed } from '../services/format';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import api from '../services/api';
 import AppIcon from './AppIcon.vue';
@@ -99,7 +100,6 @@ const form = ref(initialForm());
 const saving = ref(false);
 const error = ref('');
 
-const signed = (value) => (value >= 0 ? `+${value}` : `${value}`);
 const abilityMod = (key) => props.sheet.ability_scores[key]?.modifier ?? 0;
 
 // Vista previa con los números reales de la ficha.
@@ -144,7 +144,7 @@ async function save() {
         else await api.post(`/characters/${props.characterId}/attacks`, payload);
         emit('saved');
     } catch (err) {
-        error.value = Object.values(err.response?.data?.errors || {}).flat().join(' ') || err.response?.data?.message || 'No se pudo guardar el ataque.';
+        error.value = errorText(err, 'No se pudo guardar el ataque.');
     } finally { saving.value = false; }
 }
 

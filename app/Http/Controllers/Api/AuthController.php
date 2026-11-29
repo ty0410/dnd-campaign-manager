@@ -73,4 +73,46 @@ public function logout(Request $request)
         'message' => 'Sesión cerrada correctamente.',
     ]);
 }
+
+    /**
+     * Envía el enlace de recuperación. La respuesta es siempre la misma para
+     * no revelar si un correo está registrado.
+     */
+    public function forgotPassword(Request $request)
+    {
+        $data = $request->validate(['email' => ['required', 'email']]);
+
+        try {
+            \Illuminate\Support\Facades\Password::sendResetLink($data);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return response()->json([
+            'message' => 'Si el correo está registrado, recibirás un enlace para restablecer la contraseña.',
+        ]);
+    }
+
+    public function resetPassword(Request $request)
+    {
+        $data = $request->validate([
+            'token' => ['required', 'string'],
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $status = \Illuminate\Support\Facades\Password::reset(
+            $data,
+            function (\App\Models\User $user, string $password) {
+                $user->forceFill(['password' => \Illuminate\Support\Facades\Hash::make($password)])->save();
+                $user->tokens()->delete();
+            }
+        );
+
+        if ($status !== \Illuminate\Support\Facades\Password::PASSWORD_RESET) {
+            return response()->json(['message' => 'El enlace no es válido o ha caducado.'], 422);
+        }
+
+        return response()->json(['message' => 'Contraseña actualizada. Ya puedes iniciar sesión.']);
+    }
 }

@@ -1,5 +1,6 @@
 <template>
     <main class="home-page">
+        <BackgroundMedia />
         <h1>Gestor de Tasha para todo</h1>
         <p>Tu espacio para crear personajes y gestionar campañas de Dungeons & Dragons 5.ª edición.</p>
         <div class="home-actions">
@@ -11,6 +12,7 @@
 </template>
 
 <script setup>
+import BackgroundMedia from '../components/BackgroundMedia.vue';
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { getToken } from '../services/auth';

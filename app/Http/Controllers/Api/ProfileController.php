@@ -15,6 +15,12 @@ use Illuminate\Validation\Rule;
  */
 class ProfileController extends Controller
 {
+    /** Perfil propio con sus estadísticas y la disponibilidad del cambio de usuario. */
+    public function me(Request $request)
+    {
+        return response()->json($this->ownPayload($request->user()));
+    }
+
     public function update(Request $request)
     {
         $user = $request->user();
@@ -26,14 +32,50 @@ class ProfileController extends Controller
                 'regex:/^[A-Za-z0-9_]+$/',
                 Rule::unique('users', 'username')->ignore($user->id),
             ],
+            'bio' => ['sometimes', 'nullable', 'string', 'max:300'],
+            'play_style' => ['sometimes', 'nullable', Rule::in(User::PLAY_STYLES)],
+            'favorite_class' => ['sometimes', 'nullable', Rule::in(User::CLASSES)],
+            'show_characters' => ['sometimes', 'boolean'],
         ]);
 
-        $user->update($validated);
+        // El usuario público solo puede cambiarse una vez cada 30 días.
+        if (isset($validated['username']) && $validated['username'] !== $user->username) {
+            $next = $user->usernameNextChangeAt();
+
+            if ($next) {
+                return response()->json([
+                    'message' => 'Podrás cambiar tu usuario a partir del '.$next->locale('es')->isoFormat('D [de] MMMM [de] YYYY').'.',
+                    'errors' => ['username' => ['Cambio de usuario no disponible todavía.']],
+                ], 422);
+            }
+
+            $user->username_changed_at = now();
+        } else {
+            unset($validated['username']);
+        }
+
+        $user->fill($validated)->save();
 
         return response()->json([
             'message' => 'Perfil actualizado.',
-            'user' => $user->fresh(),
+            ...$this->ownPayload($user->fresh()),
         ]);
+    }
+
+    public function changePassword(Request $request)
+    {
+        $data = $request->validate([
+            'current_password' => ['required', 'current_password'],
+            'password' => ['required', 'string', 'min:8', 'confirmed', 'different:current_password'],
+        ]);
+
+        $user = $request->user();
+        $user->update(['password' => $data['password']]);
+
+        // Cierra el resto de sesiones y conserva la actual.
+        $user->tokens()->where('id', '!=', $user->currentAccessToken()?->id)->delete();
+
+        return response()->json(['message' => 'Contraseña actualizada. Se han cerrado tus otras sesiones.']);
     }
 
     public function uploadAvatar(Request $request)
@@ -105,10 +147,49 @@ class ProfileController extends Controller
             'avatar_url' => $user->avatar_url,
             'is_admin' => $user->isAdmin(),
             'member_since' => $user->created_at,
+            'bio' => $user->bio,
+            'play_style' => $user->play_style,
+            'favorite_class' => $user->favorite_class,
+            'stats' => $this->stats($user),
+            'characters' => $user->show_characters || $viewer->id === $user->id
+                ? $user->characters()->with('characterClasses')->latest('id')->limit(12)->get()->map(fn ($c) => [
+                    'id' => $c->id,
+                    'name' => $c->name,
+                    'race' => $c->race,
+                    'level' => $c->level,
+                    'image_url' => $c->image_url,
+                    'classes' => $c->characterClasses->map(fn ($k) => $k->class ?: $k->class_index)->filter()->implode(' / '),
+                ])->values()
+                : null,
             'relation' => $relation,
             'friendship_id' => $friendship?->id,
             // Un usuario normal no puede enviar solicitudes a un administrador.
             'can_request' => $relation === 'none' && ($viewer->isAdmin() || ! $user->isAdmin()),
         ]);
+    }
+
+    private function ownPayload(User $user): array
+    {
+        $next = $user->usernameNextChangeAt();
+
+        return [
+            'user' => $user,
+            'username_next_change_at' => $next?->toIso8601String(),
+            'stats' => $this->stats($user),
+        ];
+    }
+
+    /** Cifras de actividad: personajes, campañas dirigidas, campañas jugadas y amigos. */
+    private function stats(User $user): array
+    {
+        return [
+            'characters' => $user->characters()->count(),
+            'campaigns_mastered' => $user->masteredCampaigns()->count(),
+            'campaigns_played' => $user->campaigns()->where('campaigns.master_id', '!=', $user->id)->count(),
+            'friends' => Friendship::where('status', Friendship::ACCEPTED)
+                ->where(fn ($q) => $q->where('requester_id', $user->id)->orWhere('addressee_id', $user->id))
+                ->count(),
+            'highest_level' => (int) $user->characters()->max('level'),
+        ];
     }
 }

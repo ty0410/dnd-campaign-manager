@@ -818,6 +818,7 @@ class CharacterController extends Controller
             'inspiration' => ['sometimes', 'boolean'],
             'experience_points' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:9999999'],
             'ac_bonus' => ['sometimes', 'integer', 'min:-10', 'max:20'],
+            'speed' => ['sometimes', 'integer', 'min:0', 'max:300'],
             'strength' => ['sometimes', 'integer', 'min:1', 'max:30'],
             'dexterity' => ['sometimes', 'integer', 'min:1', 'max:30'],
             'constitution' => ['sometimes', 'integer', 'min:1', 'max:30'],
@@ -864,7 +865,22 @@ class CharacterController extends Controller
             ], 403);
         }
 
-        $character->delete();
+        try {
+            \Illuminate\Support\Facades\DB::transaction(function () use ($character) {
+                if ($character->image_path ?? null) {
+                    try {
+                        \Illuminate\Support\Facades\Storage::disk('public')->delete($character->image_path);
+                    } catch (\Throwable $e) {
+                        report($e);
+                    }
+                }
+                $character->delete();
+            });
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json(['message' => 'No se pudo eliminar el personaje. Inténtalo de nuevo.'], 500);
+        }
 
         return response()->json([
             'message' => 'Personaje eliminado correctamente.',
@@ -979,8 +995,8 @@ if ((int) $character->user_id !== (int) $user->id) {
             ]);
         }
 
-        $choices = $class['proficiency_choices'] ?? [];
-        $requiredCount = collect($choices)->sum(fn ($choice) => (int) ($choice['choose'] ?? 0));
+        $groups = collect($class['proficiency_choice_groups'] ?? []);
+        $requiredCount = $groups->sum('choose');
         $selected = array_values(array_unique($data['class_proficiencies']));
 
         if (count($selected) !== $requiredCount) {
@@ -989,10 +1005,7 @@ if ((int) $character->user_id !== (int) $user->id) {
             ]);
         }
 
-        $allowed = collect($choices)->flatMap(function ($choice) {
-            return collect(data_get($choice, 'from.options', data_get($choice, 'from.option_set.options', [])))
-                ->map(fn ($option) => data_get($option, 'item.index', data_get($option, 'index')));
-        })->filter()->unique()->values()->all();
+        $allowed = $groups->flatMap(fn ($group) => collect($group['options'])->pluck('index'))->unique()->values()->all();
 
         foreach ($selected as $index) {
             if (! in_array($index, $allowed, true)) {
@@ -1062,10 +1075,8 @@ if ((int) $character->user_id !== (int) $user->id) {
         }
 
         $selectedIndexes = $data['class_proficiencies'] ?? [];
-        foreach (($class['proficiency_choices'] ?? []) as $choice) {
-            $options = collect(data_get($choice, 'from.options', data_get($choice, 'from.option_set.options', [])))
-                ->map(fn ($option) => data_get($option, 'item', $option));
-            foreach ($options as $option) {
+        foreach (($class['proficiency_choice_groups'] ?? []) as $group) {
+            foreach ($group['options'] as $option) {
                 if (in_array($option['index'] ?? null, $selectedIndexes, true)) {
                     $records[] = $this->proficiencyRecord(
                         $option,

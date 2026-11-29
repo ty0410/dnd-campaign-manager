@@ -1,16 +1,6 @@
 <template>
     <div class="admin-section">
-        <form class="admin-filters" role="search" @submit.prevent="list.load()">
-            <div class="search-field admin-search">
-                <AppIcon name="search" />
-                <input v-model.trim="filters.search" type="search" placeholder="Buscar por campaña, descripción o Dungeon Master..." aria-label="Buscar campañas">
-            </div>
-            <select v-model="filters.sort" aria-label="Ordenar">
-                <option value="">Más recientes</option>
-                <option value="name">Nombre</option>
-                <option value="characters">Más personajes</option>
-            </select>
-        </form>
+        <AdminFilters v-model="filters" :fields="fields" />
 
         <p class="admin-count" aria-live="polite">{{ list.loading.value ? 'Buscando...' : `${list.total.value} campaña${list.total.value === 1 ? '' : 's'}` }}</p>
         <p v-if="message" class="success-message" role="status">{{ message }}</p>
@@ -18,12 +8,13 @@
 
         <div v-if="list.rows.value.length" class="admin-table-wrap">
             <table class="admin-table">
-                <thead><tr><th>Campaña</th><th>Dungeon Master</th><th>Personajes</th><th class="col-actions">Acciones</th></tr></thead>
+                <thead><tr><th>Campaña</th><th>Dungeon Master</th><th>Miembros</th><th>Creada</th><th class="col-actions">Acciones</th></tr></thead>
                 <tbody>
                     <tr v-for="campaign in list.rows.value" :key="campaign.id">
                         <td><div class="admin-cell-stack"><strong>{{ campaign.name }}</strong><small class="clamp-1">{{ campaign.description || 'Sin descripción' }}</small></div></td>
                         <td><div class="admin-cell-stack"><strong>{{ campaign.master?.name }}</strong><small>{{ campaign.master?.email }}</small></div></td>
-                        <td>{{ campaign.characters_count }}</td>
+                        <td><div class="admin-counts"><span title="Personajes"><AppIcon name="npc" /> {{ campaign.characters_count }}</span><span title="Miembros"><AppIcon name="users" /> {{ campaign.users_count }}</span></div></td>
+                        <td>{{ shortDate(campaign.created_at) }}</td>
                         <td class="col-actions">
                             <button class="icon-button" type="button" :aria-label="`Ver el contenido de ${campaign.name}`" title="Ver contenido" @click="openDetail(campaign)"><AppIcon name="search" /></button>
                             <button class="icon-button" type="button" :aria-label="`Editar ${campaign.name}`" title="Editar" @click="startEdit(campaign)"><AppIcon name="edit" /></button>
@@ -41,8 +32,7 @@
             <div v-if="editing" class="modal-backdrop" @click.self="editing = null">
                 <form class="modal" role="dialog" aria-modal="true" aria-labelledby="admin-camp-title" @submit.prevent="save">
                     <button class="modal-close" type="button" aria-label="Cerrar" @click="editing = null"><AppIcon name="x" /></button>
-                    <p class="panel-kicker">Editar campaña de {{ editing.master?.name }}</p>
-                    <h2 id="admin-camp-title">{{ editing.name }}</h2>
+                                        <h2 id="admin-camp-title">{{ editing.name }}</h2>
                     <label for="acp-name">Nombre</label><input id="acp-name" v-model.trim="form.name" required maxlength="255">
                     <label for="acp-description">Descripción</label><textarea id="acp-description" v-model="form.description" rows="5" maxlength="5000"></textarea>
                     <p v-if="modalError" class="error-message" role="alert">{{ modalError }}</p>
@@ -78,14 +68,25 @@
 </template>
 
 <script setup>
+import { confirmDialog } from '../services/feedback';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import api from '../services/api';
 import { useAdminList } from '../services/adminList';
 import { formatDate } from '../services/campaignItems';
+import { errorText, shortDate } from '../services/format';
 import AppIcon from './AppIcon.vue';
+import AdminFilters from './AdminFilters.vue';
 import AdminPager from './AdminPager.vue';
 
-const filters = ref({ search: '', sort: '' });
+const fields = [
+    { key: 'search', type: 'search', label: 'Buscar campañas', placeholder: 'Campaña, descripción o Dungeon Master...' },
+    { key: 'master', type: 'text', label: 'Dungeon Master', placeholder: 'Nombre o usuario' },
+    { key: 'content', type: 'select', label: 'Personajes', options: [{ value: '', label: 'Cualquiera' }, { value: 'with_characters', label: 'Con personajes' }, { value: 'without_characters', label: 'Sin personajes' }] },
+    { key: 'from', type: 'date', label: 'Creada desde' },
+    { key: 'to', type: 'date', label: 'Creada hasta' },
+    { key: 'sort', type: 'select', label: 'Orden', options: [{ value: '', label: 'Más recientes' }, { value: 'oldest', label: 'Más antiguas' }, { value: 'name', label: 'Nombre' }, { value: 'characters', label: 'Más personajes' }, { value: 'members', label: 'Más miembros' }] },
+];
+const filters = ref({ search: '', master: '', content: '', from: '', to: '', sort: '' });
 const list = useAdminList('/admin/campaigns', filters);
 
 const editing = ref(null);
@@ -111,12 +112,12 @@ async function save() {
         message.value = data.message; editing.value = null;
         await list.load();
     } catch (err) {
-        modalError.value = Object.values(err.response?.data?.errors || {}).flat().join(' ') || err.response?.data?.message || 'No se pudo guardar.';
+        modalError.value = errorText(err, 'No se pudo guardar.');
     } finally { saving.value = false; }
 }
 
 async function remove(campaign) {
-    if (!window.confirm(`¿Eliminar definitivamente la campaña «${campaign.name}» (de ${campaign.master?.name}) con todo su contenido? No se puede deshacer.`)) return;
+    if (!(await confirmDialog(`¿Eliminar definitivamente la campaña «${campaign.name}» (de ${campaign.master?.name}) con todo su contenido? No se puede deshacer.`))) return;
     busyId.value = campaign.id; actionError.value = ''; message.value = '';
     try {
         const { data } = await api.delete(`/admin/campaigns/${campaign.id}`);

@@ -1,5 +1,6 @@
 import axios from 'axios';
-import { getToken } from './auth'; // Importa la función getToken desde el servicio de autenticación
+import { getToken } from './auth';
+import { notifyError } from './feedback'; // Importa la función getToken desde el servicio de autenticación
 
 const api = axios.create({ // Crea una instancia de Axios con la configuración base
     baseURL: '/api',// Establece la URL base para las solicitudes a la API
@@ -17,6 +18,17 @@ api.interceptors.request.use((config) => { // Interceptor de solicitud para agre
     }
 
     return config;
+});
+
+// Los fallos de red y de borrado nunca deben pasar en silencio.
+api.interceptors.response.use((response) => response, (error) => {
+    if (!error.response) {
+        notifyError('No se pudo conectar con el servidor.');
+    } else if (error.config?.method === 'delete') {
+        notifyError(error.response.data?.message || 'No se pudo completar la eliminación.');
+    }
+
+    return Promise.reject(error);
 });
 
 export default api;

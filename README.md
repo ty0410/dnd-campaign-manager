@@ -121,126 +121,211 @@ Las versiones exactas de las dependencias se encuentran en
 
 ## Funcionalidades
 
-### Cuentas y sesiones
+### Cuentas y perfil
 
--   Registro con nombre, correo único y contraseña.
--   Inicio y cierre de sesión.
--   Consulta del usuario autenticado.
--   Gestión de sesión mediante tokens de Laravel Sanctum.
+-   Registro con nombre, nombre de usuario público, correo único y
+    contraseña; inicio y cierre de sesión con tokens de Laravel Sanctum.
+-   Recuperación de contraseña («¿Olvidaste tu contraseña?»): enlace por
+    correo con token de un solo uso y caducidad; la respuesta no revela si
+    el correo existe. Al restablecerla se cierran todas las sesiones.
+-   Perfil con foto, biografía, estilo de juego, clase favorita y
+    visibilidad de los personajes. El cambio de contraseña está oculto en
+    un desplegable.
+-   Roles `user` y `admin`, baja de usuarios y perfiles públicos.
+
+### Social
+
+-   Búsqueda de usuarios por nombre de usuario, perfiles públicos y
+    solicitudes de amistad.
+-   Insignia en el menú y aviso emergente cuando llega una solicitud nueva.
 
 ### Campañas
 
--   Crear, listar, consultar, editar y eliminar campañas.
+-   Crear, listar, consultar, editar y eliminar campañas, con portada.
 -   El creador queda registrado como Dungeon Master (DM) y miembro.
--   Solo el DM puede modificar o eliminar su campaña.
--   Los recursos de una campaña están protegidos por pertenencia.
+-   «Mis campañas» (las que dirige el usuario) y «Otras campañas» (las
+    que juega).
+-   Código de invitación de 8 caracteres, renovable por el DM.
+-   Doble aprobación: un personaje entra en una campaña con el visto bueno
+    de su dueño y del DM (solicitud con código o invitación del DM).
+-   Paneles de sesiones, lugares, PNJ, personajes y encuentros, con hojas
+    de detalle laterales y página propia por elemento.
+-   Exportación de la campaña a PDF.
 
 ### Personajes y fichas
 
--   Listar los personajes propios.
--   Crear personajes independientes o desde el contexto de una campaña.
--   Formulario de creación en `/characters/create`.
--   Datos básicos: nombre, raza, subraza, trasfondo, nivel, descripción
-    y retrato.
--   Rasgos de personalidad, ideal, vínculo, defecto y notas.
--   Seis características: Fuerza, Destreza, Constitución, Inteligencia,
-    Sabiduría y Carisma.
--   Bonificadores personalizados para las características.
--   Tres métodos de generación: manual, array estándar y compra de
-    puntos.
--   Validación en el cliente y en el servidor.
--   Cálculo automático de modificadores y bonificador de competencia.
--   Soporte de multiclase con nivel individual por clase y cálculo del
-    nivel total.
--   Generación de una ficha PDF descargable desde la acción de
-    generación de ficha, cuando está disponible en la interfaz.
-
-**Métodos de características** - Manual: puntuaciones dentro del rango
-admitido por el formulario y el servidor. - Array estándar: valores
-iniciales 15, 14, 13, 12, 10 y 8. - Compra de puntos: presupuesto de 27
-puntos, con costes progresivos según las reglas implementadas.
+-   Formulario de creación en siete pasos con resumen lateral.
+-   Raza, subraza, trasfondo, clases (multiclase), seis características
+    con tres métodos (manual, array estándar y compra de puntos),
+    personalidad, retrato y notas. Validación en cliente y servidor.
+-   Creación a nivel alto con plan de niveles y subida de nivel guiada
+    (puntos de golpe, subclase, dotes y mejoras de característica).
+-   Ficha interactiva y editable: cálculo de modificadores, bonificador de
+    competencia, CA, habilidades, salvaciones, PG, iniciativa y velocidad.
+-   Equipo, monedas, ataques y competencias editables; conjuros por clase con
+    límites, conjuros manuales y espacios de conjuro.
+-   Los conjuros se muestran como filas de ataque, con tirada de ataque o
+    salvación (TS) y la CD calculada; con muchos conjuros hay buscador y
+    desplazamiento propio.
+-   Exportación a JSON y botón **Imprimir ficha**, que rellena la plantilla
+    oficial PDF editable (`public/pdf/5E_CharacterSheet_Fillable.pdf`) con
+    `pdf-lib` (`resources/js/services/characterPdf.js`).
 
 ### Contenido de campaña
 
-La API contempla la gestión de: - NPCs: nombre, raza, papel, descripción
-y ubicación. - Localizaciones: nombre, tipo, descripción y posible
-localización padre. - Sesiones: título, fecha, resumen y notas. -
-Encuentros: nombre, descripción, tipo, estado y sesión asociada. -
-Combatientes: iniciativa, puntos de golpe y referencia a personaje o
-monstruo.
+-   PNJ con foto, características visibles u ocultas para los jugadores y
+    apuntes privados de cada jugador.
+-   Lugares jerárquicos, sesiones con fecha y resumen.
+-   Encuentros de combate con monstruos del catálogo y bloques de
+    estadísticas con tiradas.
+-   Seguimiento de combate: iniciativa por combatiente, orden de turnos,
+    contador de rondas, botón «Siguiente turno», turno que se salta a los
+    derrotados y cierre del combate (solo el DM).
 
-La disponibilidad de operaciones desde la interfaz puede ser distinta de
-la disponibilidad en la API; consulta el estado del desarrollo más
-abajo.
+### Dados
+
+-   Bandeja flotante (d4 a d100, modificador, ventaja y desventaja);
+    minimizada se muestra como un d20.
+-   Tiradas desde la ficha (características, salvaciones, habilidades,
+    ataques, conjuros) y desde los monstruos, con repetición de la tirada.
 
 ### Catálogo D&D
 
-El backend ofrece consultas de listado y detalle para: - Monstruos. -
-Conjuros. - Clases. - Equipo. - Razas. - Subrazas. - Trasfondos.
+-   Explorador en `/reglas` con siete categorías (razas, subrazas, clases,
+    trasfondos, conjuros, monstruos y equipo), buscador y filtros con
+    etiqueta.
+-   El backend consulta D&D 5e API con tiempo máximo de espera y caché de
+    un día; gestiona los errores y los elementos inexistentes.
 
-El servicio externo puede no estar disponible temporalmente. La
-aplicación debe gestionar errores y elementos inexistentes sin asumir
-que el catálogo remoto responderá siempre.
+### Administración
+
+-   Panel solo para administradores: usuarios (baja y reactivación),
+    personajes, campañas y alta de administradores, con barra de filtros.
+
+### Interfaz
+
+-   Dashboard con accesos rápidos, personajes y campañas recientes.
+-   Paleta violeta con acento amarillo. La paleta anterior se conserva en
+    `resources/css/app.classic.css` y se recupera con
+    `localStorage.setItem('paleta', 'clasico')` y recargando.
+-   Fondos animados opcionales en `public/images/bg/`: `fondo.mp4` (sin
+    sonido) para inicio, acceso y dashboard, y `fondo2.gif` para las listas
+    de personajes y campañas. Sin archivo, la pantalla se ve igual.
+
+### Datos de ejemplo
+
+`php artisan db:seed --class=DemoDataSeeder` crea cuatro usuarios
+(`marta_dm`, `ana_t`, `luis_v`, `eva_r`; contraseña `password123`), personajes
+para todos, tres campañas completas (sesiones, lugares, PNJ, personajes y
+encuentros) y amistades entre todos. Solo para desarrollo.
+
+**Métodos de características**
+
+-   Manual: puntuaciones entre 1 y 20.
+-   Array estándar: 15, 14, 13, 12, 10 y 8.
+-   Compra de puntos: presupuesto de 27 puntos, máximo 15 por característica.
 
 ## Interfaz y rutas
 
-Las rutas del frontend principales documentadas son:
-
   -----------------------------------------------------------------------
-  Ruta                    Pantalla / función      Acceso
-  ----------------------- ----------------------- -----------------------
-  `/`                     Inicio                  Público
+  Ruta                              Pantalla / función      Acceso
+  --------------------------------- ----------------------- ------------------
+  `/`                               Inicio                  Público
 
-  `/login`                Inicio de sesión        Sin sesión
+  `/login`                          Inicio de sesión        Sin sesión
 
-  `/register`             Registro                Sin sesión
+  `/register`                       Registro                Sin sesión
 
-  `/dashboard`            Panel principal         Autenticado
+  `/forgot-password`,               Recuperar contraseña    Sin sesión
+  `/reset-password`
 
-  `/characters`           Mis personajes          Autenticado
+  `/dashboard`                      Panel principal         Autenticado
 
-  `/characters/create`    Crear personaje         Autenticado
+  `/characters`                     Mis personajes          Autenticado
 
-  `/campaigns`            Mis campañas            Autenticado
+  `/characters/create`              Crear personaje         Autenticado
 
-  `/campaigns/:id`        Detalle de campaña      Autenticado
+  `/characters/:id`                 Ficha del personaje     Propietario,
+                                                            compañeros o admin
 
-  `/other-campaigns`      Área de otras campañas  Según implementación
-                                                  actual
+  `/campaigns`                      Mis campañas            Autenticado
 
-  `/api-2014`             Acceso informativo al   Autenticado
-                          catálogo                
+  `/campaigns/:id`                  Detalle de campaña      Miembros
+
+  `/campaigns/:id/:tipo/:itemId`    Sesión, lugar, PNJ o    Miembros
+                                    encuentro               (encuentros: DM)
+
+  `/other-campaigns`                Otras campañas          Autenticado
+
+  `/reglas`                         Catálogo D&D (API)      Autenticado
+
+  `/profile`                        Mi perfil               Autenticado
+
+  `/users/:username`                Perfil público          Autenticado
+
+  `/friends`                        Amigos                  Autenticado
+
+  `/admin`                          Administración          Solo administradores
   -----------------------------------------------------------------------
 
-Las rutas auxiliares de desarrollo pueden cambiar o desaparecer entre
-versiones.
+`/api-2014` redirige a `/reglas` y `/campaigns/:id/edit` redirige al
+detalle de la campaña en modo edición.
 
 ## API REST
 
-Las rutas del servidor se agrupan bajo `/api`. Las rutas de
-autenticación inicial y el catálogo público pueden no requerir token;
-las operaciones privadas utilizan el middleware de Sanctum.
+Las rutas del servidor se agrupan bajo `/api`. Registro, inicio de sesión,
+recuperación de contraseña y catálogo D&D no requieren token; el resto usa
+el middleware de Sanctum y las de administración, además, el middleware
+`admin`.
 
   -----------------------------------------------------------------------
   Grupo                               Endpoints representativos
   ----------------------------------- -----------------------------------
   Autenticación                       `POST /register`, `POST /login`,
-                                      `POST /logout`, `GET /me`
+                                      `POST /logout`, `GET /me`,
+                                      `POST /forgot-password`,
+                                      `POST /reset-password`
+
+  Perfil                              `GET/PATCH /profile`,
+                                      `PATCH /profile/password`,
+                                      `POST/DELETE /profile/avatar`,
+                                      `GET /users/{username}`
+
+  Amistades                           `GET /friends`, `GET /friends/summary`,
+                                      `GET /friends/search`,
+                                      `POST /friend-requests`,
+                                      `POST /friend-requests/{id}/accept`
 
   Campañas                            `GET/POST /campaigns`,
-                                      `GET/PUT/DELETE /campaigns/{id}`
+                                      `GET /campaigns/joined`,
+                                      `GET/PUT/DELETE /campaigns/{id}`,
+                                      `POST /campaigns/{id}/invite-code`
+
+  Solicitudes de campaña              `POST /campaign-join`,
+                                      `GET /campaign-requests/mine`,
+                                      `POST /campaign-requests/{id}/approve`
 
   Personajes                          `GET/POST /characters`,
-                                      `GET/PUT/DELETE /characters/{id}`
+                                      `GET/PUT/DELETE /characters/{id}`,
+                                      `PATCH /characters/{id}/details`,
+                                      `POST /characters/{id}/image`
 
-  Retrato                             `POST /characters/{id}/image`
+  Clases y niveles                    `/characters/{id}/classes`,
+                                      `.../level-up-options`, `.../level-up`
 
-  Personajes de campaña               `/campaigns/{id}/characters`
+  Magia                               `.../subclass-options`, `.../spell-options`,
+                                      `GET /characters/{id}/spellcasting`,
+                                      `PATCH /characters/{id}/spell-slots/{id}`
 
-  Clases de personaje                 `/characters/{id}/classes`
+  Ficha                               `/characters/{id}/inventory`,
+                                      `/characters/{id}/spells`,
+                                      `PUT /characters/{id}/currency`,
+                                      `/characters/{id}/proficiencies`,
+                                      `/characters/{id}/attacks`
 
-  NPCs                                `/campaigns/{id}/npcs`,
-                                      `/npcs/{id}`
+  NPCs                                `/campaigns/{id}/npcs`, `/npcs/{id}`,
+                                      `/npcs/{id}/detail`, `/npcs/{id}/note`,
+                                      `/npcs/{id}/attributes`
 
   Localizaciones                      `/campaigns/{id}/locations`,
                                       `/locations/{id}`
@@ -249,38 +334,54 @@ las operaciones privadas utilizan el middleware de Sanctum.
                                       `/sessions/{id}`
 
   Encuentros                          `/campaigns/{id}/encounters`,
-                                      `/encounters/{id}`
+                                      `/encounters/{id}`,
+                                      `POST /encounters/{id}/start`,
+                                      `.../next-turn`, `.../end`
 
   Combatientes                        `/encounters/{id}/combatants`,
                                       `/combatants/{id}`
 
-  Catálogo D&D                        `/dnd/{category}` y
-                                      `/dnd/{category}/{index}`
+  Administración                      `/admin/stats`, `/admin/users`,
+                                      `/admin/characters`, `/admin/campaigns`,
+                                      `/admin/admins`
+
+  Catálogo D&D                        `/dnd/monsters`, `/dnd/spells`,
+                                      `/dnd/classes`, `/dnd/equipment`,
+                                      `/dnd/races`, `/dnd/subraces`,
+                                      `/dnd/backgrounds` (y `/{index}`)
   -----------------------------------------------------------------------
 
-La tabla es orientativa: `routes/api.php` es la referencia definitiva de
-métodos HTTP, middleware y parámetros de la versión instalada. Los
-errores de validación de Laravel suelen responder con HTTP `422`.
+`routes/api.php` es la referencia definitiva de métodos HTTP, middleware y
+parámetros. Los errores de validación responden con HTTP `422`, los recursos
+sin acceso con `404` y las acciones prohibidas con `403`.
 
 ## Modelo de datos
 
-El esquema se mantiene mediante migraciones de Laravel. Entre las
-entidades principales se encuentran:
+El esquema se mantiene con 39 migraciones de Laravel y 22 modelos Eloquent.
+Entre las entidades principales se encuentran:
 
--   `users`: cuentas de usuario.
--   `campaigns`: campañas y usuario DM.
--   `campaign_user`: relación muchos a muchos entre usuarios y campañas.
--   `characters`: datos generales de las fichas.
--   `character_classes`: clases y nivel individual de cada clase para
-    multiclase.
--   Entidades de NPCs, localizaciones, sesiones y encuentros.
--   `combatants`: participantes de los encuentros.
--   Tablas auxiliares para características, competencias, ataques,
-    inventario, monedas, conjuros, espacios de conjuro y progresión,
-    según las migraciones disponibles.
+-   `users`: cuentas, rol, foto, baja y datos de perfil.
+-   `friendships`: solicitudes y amistades entre usuarios.
+-   `campaigns`, `campaign_user`, `campaign_character` y
+    `campaign_character_requests`: campañas, participantes, personajes y
+    solicitudes o invitaciones pendientes.
+-   `characters`: datos generales de las fichas, características, PG,
+    velocidad y plan de niveles.
+-   `character_classes` y `character_level_ups`: clases, nivel por clase e
+    historial de subidas de nivel.
+-   Tablas de ficha: `character_proficiencies`,
+    `character_proficiency_overrides`, `character_inventory`,
+    `character_attacks`, `character_spells`, `character_spell_slots` y
+    `character_currency`.
+-   `npcs`, `npc_attributes` y `npc_notes`: PNJ, sus características y los
+    apuntes de cada jugador.
+-   `locations`, `game_sessions`, `encounters` y `combatants`.
+-   `notes`: notas de campaña (sin uso todavía).
 
-Las migraciones de `database/migrations` definen el esquema exacto y
-prevalecen sobre esta descripción resumida.
+Al borrar una campaña, un personaje, un PNJ o un usuario, sus datos
+dependientes se eliminan en cascada. Las migraciones de
+`database/migrations` definen el esquema exacto y prevalecen sobre esta
+descripción resumida.
 
 ## Seguridad y permisos
 
@@ -300,8 +401,31 @@ prevalecen sobre esta descripción resumida.
 -   Las imágenes de personaje deben cumplir los formatos y límites
     configurados por el backend.
 
+-   Cabeceras de seguridad en todas las respuestas (`SecurityHeaders`):
+    `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`,
+    `Permissions-Policy`, COOP, HSTS bajo HTTPS y CSP en modo informe.
+-   Límite de intentos (`throttle`) en registro, inicio de sesión,
+    recuperación y cambio de contraseña, búsqueda de amigos, solicitudes de
+    amistad y unión a campañas.
+-   Doble aprobación para incorporar personajes a una campaña; las
+    características ocultas de los PNJ y los apuntes de otros jugadores no
+    se envían a quien no debe verlos.
+-   Confirmaciones de borrado con diálogo propio y avisos de error visibles.
+
 En despliegues públicos se debe usar `APP_DEBUG=false`, una clave
-`APP_KEY` segura, credenciales propias y HTTPS.
+`APP_KEY` segura, credenciales propias, HTTPS y un servidor de correo real
+para la recuperación de contraseña (por defecto el correo se escribe en el
+registro).
+
+### Docker
+
+-   La base de datos no publica puertos: solo la aplicación llega a ella.
+-   La aplicación solo escucha en `127.0.0.1`; el acceso público, si se
+    quiere, es por el túnel temporal de Cloudflare.
+-   `no-new-privileges` en todos los contenedores.
+-   El contenedor se niega a arrancar con `APP_KEY` vacío o `APP_DEBUG=true`
+    en producción.
+-   Volúmenes para la base de datos y las imágenes subidas.
 
 ## Instalación en local
 
@@ -361,49 +485,64 @@ npm run build
 
 ## Ejecución con Docker
 
-El proyecto dispone de configuración Docker (`Dockerfile`,
-`compose.yaml` y recursos auxiliares). El archivo `.env.docker` debe
-crearse localmente a partir de la plantilla de ejemplo disponible en el
-repositorio, si está incluida, y rellenarse con valores propios. No se
-deben subir secretos reales.
-
-Construir e iniciar:
+Hace falta Docker Desktop. Desde la raíz del proyecto, en PowerShell:
 
 ``` powershell
-docker compose --env-file .env.docker up -d --build
+powershell -ExecutionPolicy Bypass -File .\scripts\docker-up.ps1
 ```
 
-Comprobar servicios:
+La primera vez crea `.env.docker` (no se sube al repositorio) con una
+`APP_KEY` y contraseñas aleatorias, construye las imágenes, arranca la
+aplicación y la base de datos, y crea el administrador. La web queda en
+`http://localhost:8080`; el correo y la contraseña del administrador se
+muestran al terminar y quedan guardados en `.env.docker`.
+
+Opciones del script:
+
+-   `-Tunel`: además publica una URL temporal de Cloudflare
+    (`https://xxxx.trycloudflare.com`). Es pública y sin protección, y cambia
+    en cada arranque: no la dejes encendida con datos reales.
+-   `-Datos`: carga datos de ejemplo (usuarios, campañas y personajes).
+
+Comandos útiles:
 
 ``` powershell
-docker compose --env-file .env.docker ps
+docker compose --env-file .env.docker ps          # estado
+docker compose --env-file .env.docker logs -f app # registros
+docker compose --env-file .env.docker down        # parar (conserva los datos)
+powershell -ExecutionPolicy Bypass -File .\scripts\docker-reset.ps1   # borrar datos y empezar de cero
 ```
 
-Ejecutar migraciones:
+> `down -v` y `docker-reset.ps1` eliminan los volúmenes: se pierden la base
+> de datos y las imágenes subidas.
+
+## Publicación temporal con Cloudflare Tunnel
+
+Para enseñar la aplicación a otra persona sin abrir puertos del router:
 
 ``` powershell
-docker compose --env-file .env.docker exec app php artisan migrate --force
+powershell -ExecutionPolicy Bypass -File .\scripts\docker-up.ps1 -Tunel
 ```
 
-Consultar registros:
+El script muestra una URL `https://xxxx.trycloudflare.com` que apunta a la
+aplicación. La URL es pública, no tiene protección adicional y cambia en cada
+arranque; apaga el túnel (`docker compose --env-file .env.docker --profile tunnel down`)
+cuando termines y no lo uses con datos reales.
 
-``` powershell
-docker compose --env-file .env.docker logs -f
+## Pruebas
+
+``` bash
+php artisan test      # PHPUnit: autenticación, administración, campañas,
+                      # perfil, amistades, PNJ, conjuros, subida de nivel,
+                      # monedas, turnos de encuentros, cabeceras de
+                      # seguridad y modelo de personaje
+npm test              # Vitest: dados, formato, multiclase, filtros del
+                      # catálogo, tiradas de conjuro y monstruos
 ```
 
-En la configuración local utilizada durante las pruebas, el servicio web
-se publicó en el puerto `8080` (`http://localhost:8080`). Comprueba el
-mapeo real en `compose.yaml`.
-
-Detener servicios:
-
-``` powershell
-docker compose --env-file .env.docker down
-```
-
-> `docker compose down -v` también elimina los volúmenes y puede borrar
-> los datos persistidos de la base de datos. Úsalo únicamente si quieres
-> eliminar esos datos.
+Las pruebas de PHP están en `tests/Feature` y las de JavaScript en
+`tests/js`. Se ejecutan sobre una base de datos de pruebas, no sobre los
+datos reales.
 
 ## Estructura del proyecto
 
@@ -418,19 +557,38 @@ database/
   migrations/              Esquema de base de datos
   seeders/                 Datos iniciales
 docker/                    Recursos auxiliares Docker
+scripts/                   Scripts de arranque y reinicio de Docker
 public/                    Punto de entrada web
+  images/bg/               Fondos animados opcionales (fondo.mp4, fondo2.gif)
+  pdf/                     Plantilla PDF de la ficha
 resources/
   js/
     components/            Componentes Vue
     router/                Rutas y guards del frontend
     services/              Cliente API y autenticación
     views/                 Pantallas Vue
-  css/                     Estilos
+  css/                     Estilos (app.css y copia de la paleta anterior)
 routes/
   api.php                  API REST
   web.php                  Entrada de la SPA
-tests/                     Pruebas automatizadas
+tests/                     Pruebas PHPUnit (Feature) y Vitest (js)
 Dockerfile                 Imagen de la aplicación
 compose.yaml               Servicios Docker
 ```
 
+## Estado del desarrollo
+
+La aplicación está completa para el alcance previsto. Quedan como mejoras:
+
+-   Encuentros que no sean de combate.
+-   Configurar un servidor de correo real y activar la política CSP en modo
+    bloqueo antes de publicar la aplicación.
+-   Revisar las licencias de los fondos y de las imágenes antes de abrir el
+    repositorio.
+
+## Aviso legal
+
+Proyecto educativo sin ánimo de lucro. *Dungeons & Dragons* es una marca de
+Wizards of the Coast; este proyecto no está afiliado ni respaldado por ella.
+Los datos del juego proceden de [D&D 5e API](https://www.dnd5eapi.co/), basada
+en el SRD 5.1 publicado bajo licencia OGL 1.0a.

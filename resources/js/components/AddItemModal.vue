@@ -81,6 +81,7 @@ let equipmentCatalog = null;
 </script>
 
 <script setup>
+import { errorText, normalize } from '../services/format';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import api from '../services/api';
 import AppIcon from './AppIcon.vue';
@@ -101,7 +102,6 @@ const custom = ref({ name: '', kind: 'item', armor_base: '', stackable: false, w
 const saving = ref(false);
 const error = ref('');
 
-const normalize = (text) => String(text ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const matches = computed(() => {
     const term = normalize(search.value);
     if (term.length < 2) return [];
@@ -180,7 +180,7 @@ async function save() {
         await api.post(`/characters/${props.characterId}/inventory`, payload);
         emit('saved');
     } catch (err) {
-        error.value = Object.values(err.response?.data?.errors || {}).flat().join(' ') || err.response?.data?.message || 'No se pudo añadir el objeto.';
+        error.value = errorText(err, 'No se pudo añadir el objeto.');
     } finally { saving.value = false; }
 }
 

@@ -1,5 +1,6 @@
 <template>
     <main class="other-campaigns-page">
+        <BackgroundMedia file="fondo2.gif" />
         <header class="page-header page-header--split">
             <h1>Otras campañas</h1>
             <p class="list-count" aria-live="polite">{{ campaigns.length }} {{ campaigns.length === 1 ? 'campaña' : 'campañas' }}</p>
@@ -82,6 +83,8 @@
 </template>
 
 <script setup>
+import BackgroundMedia from '../components/BackgroundMedia.vue';
+import { errorText, normalize } from '../services/format';
 import { computed, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import api from '../services/api';
@@ -102,7 +105,6 @@ const joinMessage = ref('');
 const joinIsError = ref(false);
 
 // Búsqueda sin distinguir mayúsculas ni acentos.
-const normalize = (text) => String(text ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const filtered = computed(() => {
     const term = normalize(search.value);
     if (!term) return campaigns.value;
@@ -132,7 +134,7 @@ async function submitJoin() {
         await loadAll();
     } catch (err) {
         joinIsError.value = true;
-        joinMessage.value = Object.values(err.response?.data?.errors || {}).flat().join(' ') || err.response?.data?.message || 'No se pudo enviar la solicitud.';
+        joinMessage.value = errorText(err, 'No se pudo enviar la solicitud.');
     } finally { sending.value = false; }
 }
 

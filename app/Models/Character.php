@@ -21,6 +21,7 @@ class Character extends Model
         'description',
         'image_path',
         'ac_bonus',
+        'speed',
         'target_level',
         'level_plan',
 
@@ -179,21 +180,55 @@ class Character extends Model
     {
         return $this->hasMany(CharacterSpellSlot::class);
     }
-    /**
- * Devuelve la URL pública del retrato del personaje.
- */
-protected function imageUrl(): \Illuminate\Database\Eloquent\Casts\Attribute
-{
-    return \Illuminate\Database\Eloquent\Casts\Attribute::get(
-        fn () => $this->image_path
-            ? \Illuminate\Support\Facades\Storage::disk('public')
-                ->url($this->image_path)
-            : null
-    );
-}
+    /** Velocidad base (pies) según raza y subraza. */
+    public static function defaultSpeed(?string $race, ?string $subrace): int
+    {
+        if ($subrace === 'wood-elf') {
+            return 35;
+        }
 
-/**
- * Incluye image_url al serializar el personaje como JSON.
- */
-protected $appends = ['image_url'];
+        return in_array($race, ['dwarf', 'halfling', 'gnome'], true) ? 25 : 30;
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (Character $character) {
+            if (! array_key_exists('speed', $character->getAttributes())) {
+                $character->speed = static::defaultSpeed($character->race_index, $character->subrace_index);
+            }
+        });
+    }
+
+    /**
+     * Imagen por defecto de la raza: public/images/races/Elf.png, Gnome.png, Half-Elf.png...
+     * Solo se devuelve si el archivo existe.
+     */
+    public function defaultRaceImageUrl(): ?string
+    {
+        if (! $this->race_index) {
+            return null;
+        }
+
+        $file = implode('-', array_map('ucfirst', explode('-', $this->race_index))).'.png';
+
+        return is_file(public_path('images/races/'.$file)) ? asset('images/races/'.$file) : null;
+    }
+
+    /** Retrato subido por el usuario o, si no hay, el de su raza. */
+    protected function imageUrl(): \Illuminate\Database\Eloquent\Casts\Attribute
+    {
+        return \Illuminate\Database\Eloquent\Casts\Attribute::get(
+            fn () => $this->image_path
+                ? \Illuminate\Support\Facades\Storage::disk('public')->url($this->image_path)
+                : $this->defaultRaceImageUrl()
+        );
+    }
+
+    /** Indica si el retrato lo subió el usuario (para mostrar «Quitar foto»). */
+    protected function customImage(): \Illuminate\Database\Eloquent\Casts\Attribute
+    {
+        return \Illuminate\Database\Eloquent\Casts\Attribute::get(fn () => (bool) $this->image_path);
+    }
+
+    protected $appends = ['image_url', 'custom_image'];
 }

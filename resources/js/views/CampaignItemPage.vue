@@ -58,7 +58,6 @@
                     <!-- Características personalizadas (bloque de criatura) -->
                     <section class="item-card">
                         <h2>Características</h2>
-                        <p v-if="isMaster" class="muted">Añade las que quieras, como en una criatura del bestiario. Marca cuáles ven los jugadores.</p>
                         <ul v-if="attributes.length" class="attribute-list">
                             <li v-for="attribute in attributes" :key="attribute.id" class="attribute-row" :class="{ 'is-hidden': !attribute.is_visible }">
                                 <template v-if="editingAttribute?.id === attribute.id">
@@ -93,7 +92,7 @@
                     <!-- Apuntes -->
                     <section class="item-card">
                         <h2>Mis apuntes</h2>
-                        <p class="muted">Tus impresiones sobre este personaje. {{ isMaster ? '' : 'Solo las ves tú y el Dungeon Master.' }}</p>
+                        <p v-if="!isMaster" class="muted"><AppIcon name="lock" /> Solo tú y el Dungeon Master.</p>
                         <textarea v-model="myNote" rows="5" maxlength="3000" placeholder="¿Qué piensas de este personaje? ¿Te fías de él?" aria-label="Mis apuntes"></textarea>
                         <div class="attribute-actions">
                             <button class="primary-button" type="button" :disabled="savingNote" @click="saveNote">{{ savingNote ? 'Guardando...' : 'Guardar apunte' }}</button>
@@ -121,6 +120,10 @@
                     <h2>Monstruos</h2>
                     <EncounterMonsters :encounter="item" @changed="load" />
                 </section>
+                <section class="item-card">
+                    <h2>Iniciativa y turnos</h2>
+                    <EncounterCombatants :encounter="item" :campaign-characters="campaignCharacters" @changed="reloadQuietly" />
+                </section>
             </div>
         </template>
 
@@ -131,6 +134,8 @@
 </template>
 
 <script setup>
+import { errorText } from '../services/format';
+import { confirmDialog } from '../services/feedback';
 import { computed, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import api from '../services/api';
@@ -138,6 +143,7 @@ import AppIcon from '../components/AppIcon.vue';
 import UserAvatar from '../components/UserAvatar.vue';
 import CampaignItemModal from '../components/CampaignItemModal.vue';
 import EncounterMonsters from '../components/EncounterMonsters.vue';
+import EncounterCombatants from '../components/EncounterCombatants.vue';
 import { ENCOUNTER_STATUSES, ITEM_TYPES, formatDate } from '../services/campaignItems';
 
 const route = useRoute();
@@ -148,6 +154,7 @@ const type = computed(() => SINGULAR[route.params.type]);
 const config = computed(() => ITEM_TYPES[type.value]);
 
 const item = ref(null);
+const campaignCharacters = ref([]);
 const campaignName = ref('');
 const isMaster = ref(false);
 const attributes = ref([]);
@@ -189,6 +196,11 @@ async function load() {
             item.value = data;
             const campaign = await api.get(`/campaigns/${route.params.id}`);
             campaignName.value = campaign.data.name;
+            if (type.value === 'encounter') {
+                // Personajes de la campaña para añadirlos al combate.
+                try { campaignCharacters.value = (await api.get(`/campaigns/${route.params.id}/characters`)).data; }
+                catch { campaignCharacters.value = []; }
+            }
         }
     } catch (err) {
         error.value = err.response?.data?.message || 'No se pudo cargar esta página.';
@@ -196,12 +208,22 @@ async function load() {
 }
 
 
+// Tras cada cambio de turno se recarga el encuentro sin vaciar la página.
+async function reloadQuietly() {
+    try {
+        const { data } = await api.get(`/${config.value.endpoint}/${route.params.itemId}`);
+        item.value = data;
+    } catch (err) {
+        error.value = err.response?.data?.message || 'No se pudo actualizar el encuentro.';
+    }
+}
+
 const notify = (text) => { flash.value = text; setTimeout(() => { flash.value = ''; }, 5000); };
 
 async function onSaved() { editing.value = false; await load(); }
 
 async function remove() {
-    if (!window.confirm(`¿Eliminar «${title.value}»? Esta acción no se puede deshacer.`)) return;
+    if (!(await confirmDialog(`¿Eliminar «${title.value}»? Esta acción no se puede deshacer.`))) return;
     try {
         await api.delete(`/${config.value.endpoint}/${item.value.id}`);
         await router.replace(`/campaigns/${route.params.id}`);
@@ -219,7 +241,7 @@ async function uploadImage(event) {
     try {
         await api.post(`/npcs/${item.value.id}/image`, data, { headers: { 'Content-Type': undefined } });
         await load();
-    } catch (err) { error.value = Object.values(err.response?.data?.errors || {}).flat().join(' ') || err.response?.data?.message || 'No se pudo subir la foto.'; }
+    } catch (err) { error.value = errorText(err, 'No se pudo subir la foto.'); }
 }
 
 async function removeImage() {
@@ -240,18 +262,18 @@ async function addAttribute() {
         await api.post(`/npcs/${item.value.id}/attributes`, newAttribute.value);
         newAttribute.value = { label: '', value: '', is_visible: true };
         await load();
-    } catch (err) { error.value = Object.values(err.response?.data?.errors || {}).flat().join(' ') || err.response?.data?.message || 'No se pudo añadir.'; }
+    } catch (err) { error.value = errorText(err, 'No se pudo añadir.'); }
     finally { savingAttribute.value = false; }
 }
 
 async function saveAttribute() {
     const { id, label, value, is_visible } = editingAttribute.value;
     try { await api.patch(`/npc-attributes/${id}`, { label, value, is_visible }); editingAttribute.value = null; await load(); }
-    catch (err) { error.value = Object.values(err.response?.data?.errors || {}).flat().join(' ') || err.response?.data?.message || 'No se pudo guardar.'; }
+    catch (err) { error.value = errorText(err, 'No se pudo guardar.'); }
 }
 
 async function removeAttribute(attribute) {
-    if (!window.confirm(`¿Eliminar la característica «${attribute.label}»?`)) return;
+    if (!(await confirmDialog(`¿Eliminar la característica «${attribute.label}»?`))) return;
     try { await api.delete(`/npc-attributes/${attribute.id}`); await load(); }
     catch (err) { error.value = err.response?.data?.message || 'No se pudo eliminar.'; }
 }

@@ -33,4 +33,10 @@ class DndMonsterController extends Controller
 
     return response()->json($monster);
 }
+
+    /** Listado con campos extra para filtrar (nivel, escuela, tipo...). */
+    public function catalog()
+    {
+        return response()->json(['results' => $this->dndApiService->getMonsterIndex()]);
+    }
 }

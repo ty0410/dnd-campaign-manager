@@ -37,6 +37,15 @@ class CharacterSheetCalculator
         'survival' => ['name' => 'Supervivencia', 'ability' => 'wisdom'],
     ];
 
+    /** Armaduras del SRD por si el catálogo no responde: [categoría, CA base, usa Des, máx. Des]. */
+    private const SRD_ARMOR = [
+        'padded-armor' => ['Light', 11, true, null], 'leather-armor' => ['Light', 11, true, null], 'studded-leather-armor' => ['Light', 12, true, null],
+        'hide-armor' => ['Medium', 12, true, 2], 'chain-shirt' => ['Medium', 13, true, 2], 'scale-mail' => ['Medium', 14, true, 2],
+        'breastplate' => ['Medium', 14, true, 2], 'half-plate-armor' => ['Medium', 15, true, 2],
+        'ring-mail' => ['Heavy', 14, false, null], 'chain-mail' => ['Heavy', 16, false, null], 'splint-armor' => ['Heavy', 17, false, null], 'plate-armor' => ['Heavy', 18, false, null],
+        'shield' => ['Shield', 2, false, null], 'wooden-shield' => ['Shield', 2, false, null],
+    ];
+
     public function effectiveScore(Character $character, string $ability): ?int
     {
         $this->validateAbility($ability);
@@ -159,6 +168,12 @@ class CharacterSheetCalculator
                 } catch (\Throwable $e) {
                     // Sin conexión con el catálogo: se ignora este objeto por ahora.
                 }
+            }
+
+            if ($item->equipment_data === null && isset(self::SRD_ARMOR[$item->equipment_index])) {
+                [$category, $base, $dexBonus, $maxBonus] = self::SRD_ARMOR[$item->equipment_index];
+                // Solo en memoria: se reintentará el catálogo la próxima vez.
+                $item->setAttribute('equipment_data', ['armor_category' => $category, 'armor_class' => ['base' => $base, 'dex_bonus' => $dexBonus, 'max_bonus' => $maxBonus]]);
             }
 
             return $item;

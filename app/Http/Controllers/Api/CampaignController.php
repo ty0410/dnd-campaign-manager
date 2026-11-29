@@ -159,10 +159,22 @@ class CampaignController extends Controller
             ], 404);
         }
 
-        if ($campaign->image_path) {
-            Storage::disk('public')->delete($campaign->image_path);
+        try {
+            \Illuminate\Support\Facades\DB::transaction(function () use ($campaign) {
+                if ($campaign->image_path) {
+                    try {
+                        Storage::disk('public')->delete($campaign->image_path);
+                    } catch (\Throwable $e) {
+                        report($e);
+                    }
+                }
+                $campaign->delete();
+            });
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json(['message' => 'No se pudo eliminar la campaña. Inténtalo de nuevo.'], 500);
         }
-        $campaign->delete();
 
         return response()->json(['message' => 'Campaña eliminada correctamente.']);
     }

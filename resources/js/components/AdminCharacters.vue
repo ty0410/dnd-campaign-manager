@@ -1,22 +1,6 @@
 <template>
     <div class="admin-section">
-        <form class="admin-filters" role="search" @submit.prevent="list.load()">
-            <div class="search-field admin-search">
-                <AppIcon name="search" />
-                <input v-model.trim="filters.search" type="search" placeholder="Buscar por personaje, raza o jugador..." aria-label="Buscar personajes">
-            </div>
-            <input v-model.trim="filters.campaign" type="search" placeholder="Campaña..." aria-label="Filtrar por campaña">
-            <select v-model="filters.membership" aria-label="Pertenencia a campañas">
-                <option value="">Con o sin campaña</option>
-                <option value="with">Con campaña</option>
-                <option value="without">Sin campaña</option>
-            </select>
-            <select v-model="filters.sort" aria-label="Ordenar">
-                <option value="">Más recientes</option>
-                <option value="name">Nombre</option>
-                <option value="level">Nivel</option>
-            </select>
-        </form>
+        <AdminFilters v-model="filters" :fields="fields" />
 
         <p class="admin-count" aria-live="polite">{{ list.loading.value ? 'Buscando...' : `${list.total.value} personaje${list.total.value === 1 ? '' : 's'}` }}</p>
         <p v-if="message" class="success-message" role="status">{{ message }}</p>
@@ -55,8 +39,7 @@
             <div v-if="editing" class="modal-backdrop" @click.self="editing = null">
                 <form class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="admin-char-title" @submit.prevent="save">
                     <button class="modal-close" type="button" aria-label="Cerrar" @click="editing = null"><AppIcon name="x" /></button>
-                    <p class="panel-kicker">Editar personaje de {{ editing.user?.name }}</p>
-                    <h2 id="admin-char-title">{{ editing.name }}</h2>
+                                        <h2 id="admin-char-title">{{ editing.name }}</h2>
                     <label for="ac-name">Nombre</label><input id="ac-name" v-model.trim="form.name" required maxlength="255">
                     <label for="ac-description">Descripción</label><textarea id="ac-description" v-model="form.description" rows="3" maxlength="5000"></textarea>
                     <div class="field-row">
@@ -81,14 +64,29 @@
 </template>
 
 <script setup>
+import { errorText } from '../services/format';
+import { confirmDialog } from '../services/feedback';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import api from '../services/api';
 import { useAdminList } from '../services/adminList';
 import AppIcon from './AppIcon.vue';
+import AdminFilters from './AdminFilters.vue';
 import AdminPager from './AdminPager.vue';
+import { CLASS_OPTIONS } from '../services/profileOptions';
 
-const filters = ref({ search: '', campaign: '', membership: '', sort: '' });
+const levels = [{ value: '', label: 'Todos' }, ...Array.from({ length: 20 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))];
+const fields = [
+    { key: 'search', type: 'search', label: 'Buscar personajes', placeholder: 'Personaje, raza o jugador...' },
+    { key: 'class', type: 'select', label: 'Clase', options: [{ value: '', label: 'Todas' }, ...CLASS_OPTIONS.map((o) => ({ value: o.key, label: o.label }))] },
+    { key: 'race', type: 'text', label: 'Raza', placeholder: 'Elfo, Enano...' },
+    { key: 'level_min', type: 'select', label: 'Nivel desde', options: levels },
+    { key: 'level_max', type: 'select', label: 'Nivel hasta', options: levels },
+    { key: 'membership', type: 'select', label: 'Campaña', options: [{ value: '', label: 'Con o sin' }, { value: 'with', label: 'Con campaña' }, { value: 'without', label: 'Sin campaña' }] },
+    { key: 'campaign', type: 'text', label: 'Nombre de campaña', placeholder: 'Buscar...' },
+    { key: 'sort', type: 'select', label: 'Orden', options: [{ value: '', label: 'Más recientes' }, { value: 'oldest', label: 'Más antiguos' }, { value: 'name', label: 'Nombre' }, { value: 'level', label: 'Nivel (mayor)' }, { value: 'level_asc', label: 'Nivel (menor)' }] },
+];
+const filters = ref({ search: '', class: '', race: '', level_min: '', level_max: '', membership: '', campaign: '', sort: '' });
 const list = useAdminList('/admin/characters', filters);
 
 const editing = ref(null);
@@ -117,12 +115,12 @@ async function save() {
         message.value = data.message; editing.value = null;
         await list.load();
     } catch (err) {
-        modalError.value = Object.values(err.response?.data?.errors || {}).flat().join(' ') || err.response?.data?.message || 'No se pudo guardar.';
+        modalError.value = errorText(err, 'No se pudo guardar.');
     } finally { saving.value = false; }
 }
 
 async function remove(character) {
-    if (!window.confirm(`¿Eliminar definitivamente a «${character.name}» (de ${character.user?.name})? No se puede deshacer.`)) return;
+    if (!(await confirmDialog(`¿Eliminar definitivamente a «${character.name}» (de ${character.user?.name})? No se puede deshacer.`))) return;
     busyId.value = character.id; actionError.value = ''; message.value = '';
     try {
         const { data } = await api.delete(`/admin/characters/${character.id}`);

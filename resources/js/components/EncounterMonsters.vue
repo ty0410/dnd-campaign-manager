@@ -42,6 +42,8 @@
 </template>
 
 <script setup>
+import { normalize } from '../services/format';
+import { confirmDialog } from '../services/feedback';
 import { computed, ref } from 'vue';
 import api from '../services/api';
 import AppIcon from './AppIcon.vue';
@@ -63,7 +65,6 @@ const search = ref('');
 
 const groups = computed(() => groupMonsters(props.encounter.combatants));
 
-const normalize = (text) => String(text ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const matches = computed(() => {
     const term = normalize(search.value);
     if (term.length < 2) return [];
@@ -124,8 +125,8 @@ function changeCount(group, delta) {
     return run(() => api.delete(`/combatants/${group.ids[group.ids.length - 1]}`), 'No se pudo quitar.');
 }
 
-function removeGroup(group) {
-    if (!window.confirm(`¿Quitar ${group.name} del encuentro?`)) return Promise.resolve();
+async function removeGroup(group) {
+    if (!(await confirmDialog(`¿Quitar ${group.name} del encuentro?`))) return;
     return run(async () => { for (const id of group.ids) await api.delete(`/combatants/${id}`); }, 'No se pudo quitar el monstruo.');
 }
 </script>

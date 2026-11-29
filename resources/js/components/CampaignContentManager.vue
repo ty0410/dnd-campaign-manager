@@ -2,9 +2,7 @@
     <section class="content-manager">
         <header class="content-manager-heading">
             <div>
-                <p class="panel-kicker">Contenido</p>
-                <h2>Todo lo que hay en tu campaña</h2>
-                <p class="muted">Edita o elimina cualquier elemento. Los cambios se guardan al momento.</p>
+                <h2>Contenido</h2>
             </div>
         </header>
 
@@ -17,7 +15,6 @@
 
         <template v-else>
             <div class="content-toolbar">
-                <p class="muted">{{ currentTab.hint }}</p>
                 <button v-if="currentTab.type" class="primary-button" type="button" @click="modal = { type: currentTab.type, item: null }"><AppIcon name="plus" /> Añadir</button>
             </div>
 
@@ -43,6 +40,7 @@
 </template>
 
 <script setup>
+import { confirmDialog } from '../services/feedback';
 import { computed, onMounted, ref } from 'vue';
 import api from '../services/api';
 import AppIcon from './AppIcon.vue';
@@ -54,11 +52,11 @@ const props = defineProps({
 });
 
 const tabs = [
-    { key: 'sessions', type: 'session', label: 'Sesiones', hint: 'Cronología de la campaña.', empty: 'No hay sesiones.' },
-    { key: 'locations', type: 'location', label: 'Lugares', hint: 'Regiones, ciudades y mazmorras.', empty: 'No hay lugares.' },
-    { key: 'npcs', type: 'npc', label: 'PNJ', hint: 'Personajes no jugadores.', empty: 'No hay PNJ.' },
-    { key: 'encounters', type: 'encounter', label: 'Encuentros', hint: 'Encuentros de combate.', empty: 'No hay encuentros.' },
-    { key: 'characters', type: null, label: 'Personajes', hint: 'Para añadir personajes usa el botón + del panel de la campaña.', empty: 'No hay personajes asignados.' },
+    { key: 'sessions', type: 'session', label: 'Sesiones', empty: 'No hay sesiones.' },
+    { key: 'locations', type: 'location', label: 'Lugares', empty: 'No hay lugares.' },
+    { key: 'npcs', type: 'npc', label: 'PNJ', empty: 'No hay PNJ.' },
+    { key: 'encounters', type: 'encounter', label: 'Encuentros', empty: 'No hay encuentros.' },
+    { key: 'characters', type: null, label: 'Personajes', empty: 'No hay personajes asignados.' },
 ];
 
 const activeTab = ref('sessions');
@@ -104,7 +102,7 @@ async function remove(row) {
     const question = tab.type
         ? `¿Eliminar «${row.title}»? Esta acción no se puede deshacer.`
         : `¿Retirar a «${row.title}» de la campaña? La ficha se conserva.`;
-    if (!window.confirm(question)) return;
+    if (!(await confirmDialog(question))) return;
 
     busyId.value = row.id; error.value = '';
     try {
