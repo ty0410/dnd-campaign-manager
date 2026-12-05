@@ -32,7 +32,6 @@ Proyecto final del ciclo de Desarrollo de Aplicaciones Web (DAW).
     Tunnel](#publicación-temporal-con-cloudflare-tunnel)
 -   [Pruebas](#pruebas)
 -   [Estructura del proyecto](#estructura-del-proyecto)
--   [Estado del desarrollo](#estado-del-desarrollo)
 -   [Aviso legal](#aviso-legal)
 
 ## Introducción
@@ -485,11 +484,23 @@ npm run build
 
 ## Ejecución con Docker
 
-Hace falta Docker Desktop. Desde la raíz del proyecto, en PowerShell:
+Hace falta Docker: Docker Desktop en Windows y macOS, o Docker Engine con el
+plugin de Compose en Linux. Desde la raíz del proyecto:
+
+En Windows (PowerShell):
 
 ``` powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\docker-up.ps1
 ```
+
+En Linux:
+
+``` bash
+bash scripts/docker-up.sh
+```
+
+En Linux, tu usuario debe poder usar Docker (`sudo usermod -aG docker $USER` y
+volver a iniciar sesión).
 
 La primera vez crea `.env.docker` (no se sube al repositorio) con una
 `APP_KEY` y contraseñas aleatorias, construye las imágenes, arranca la
@@ -497,7 +508,7 @@ aplicación y la base de datos, y crea el administrador. La web queda en
 `http://localhost:8080`; el correo y la contraseña del administrador se
 muestran al terminar y quedan guardados en `.env.docker`.
 
-Opciones del script:
+Opciones del script (en Linux son `--tunel` y `--datos`):
 
 -   `-Tunel`: además publica una URL temporal de Cloudflare
     (`https://xxxx.trycloudflare.com`). Es pública y sin protección, y cambia
@@ -510,7 +521,8 @@ Comandos útiles:
 docker compose --env-file .env.docker ps          # estado
 docker compose --env-file .env.docker logs -f app # registros
 docker compose --env-file .env.docker down        # parar (conserva los datos)
-powershell -ExecutionPolicy Bypass -File .\scripts\docker-reset.ps1   # borrar datos y empezar de cero
+powershell -ExecutionPolicy Bypass -File .\scripts\docker-reset.ps1   # borrar datos y empezar de cero (Windows)
+bash scripts/docker-reset.sh                                            # lo mismo en Linux
 ```
 
 > `down -v` y `docker-reset.ps1` eliminan los volúmenes: se pierden la base
@@ -521,7 +533,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\docker-reset.ps1   # borrar d
 Para enseñar la aplicación a otra persona sin abrir puertos del router:
 
 ``` powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\docker-up.ps1 -Tunel
+powershell -ExecutionPolicy Bypass -File .\scripts\docker-up.ps1 -Tunel   # Windows
+bash scripts/docker-up.sh --tunel                                         # Linux
 ```
 
 El script muestra una URL `https://xxxx.trycloudflare.com` que apunta a la
@@ -557,7 +570,7 @@ database/
   migrations/              Esquema de base de datos
   seeders/                 Datos iniciales
 docker/                    Recursos auxiliares Docker
-scripts/                   Scripts de arranque y reinicio de Docker
+scripts/                   Arranque y reinicio con Docker (.ps1 para Windows, .sh para Linux)
 public/                    Punto de entrada web
   images/bg/               Fondos animados opcionales (fondo.mp4, fondo2.gif)
   pdf/                     Plantilla PDF de la ficha
@@ -575,16 +588,6 @@ tests/                     Pruebas PHPUnit (Feature) y Vitest (js)
 Dockerfile                 Imagen de la aplicación
 compose.yaml               Servicios Docker
 ```
-
-## Estado del desarrollo
-
-La aplicación está completa para el alcance previsto. Quedan como mejoras:
-
--   Encuentros que no sean de combate.
--   Configurar un servidor de correo real y activar la política CSP en modo
-    bloqueo antes de publicar la aplicación.
--   Revisar las licencias de los fondos y de las imágenes antes de abrir el
-    repositorio.
 
 ## Aviso legal
 
