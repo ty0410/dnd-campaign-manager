@@ -1,6 +1,6 @@
 <template>
     <main class="campaigns-page">
-        <BackgroundMedia file="fondo2.gif" />
+        <BackgroundMedia file="fondo2.mp4" />
         <header class="page-header page-header--split">
             <div>
                 <h1>Mis campañas</h1>

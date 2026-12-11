@@ -33,6 +33,7 @@ dnd-campaign-manager.zip
 /Dockerfile.txt
 /respuesta.html
 
-# Docker local y documentación generada (no se sube al repositorio)
+# Configuración Docker local y documentación (no se sube al repositorio)
 .env.docker
-/docs/*.md
+/docs/
+/*.docx

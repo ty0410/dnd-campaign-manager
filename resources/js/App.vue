@@ -2,7 +2,11 @@
     <div class="app-shell">
         <header class="app-header">
             <RouterLink class="brand" to="/"><span class="brand-mark"><AppIcon name="cauldron" /></span><span class="brand-name">Gestor de Tasha para todo</span></RouterLink>
-            <nav v-if="isAuthenticated" class="main-nav" aria-label="Menú principal">
+            <button v-if="isAuthenticated" type="button" class="nav-toggle" :aria-expanded="menuOpen ? 'true' : 'false'" aria-controls="main-nav" @click="menuOpen = !menuOpen">
+                <span class="nav-toggle-bars" aria-hidden="true"></span>
+                <span class="nav-toggle-text">{{ menuOpen ? 'Cerrar' : 'Menú' }}</span>
+            </button>
+            <nav v-if="isAuthenticated" id="main-nav" class="main-nav main-nav--collapsible" :class="{ 'is-open': menuOpen }" aria-label="Menú principal">
                 <RouterLink to="/characters">Mis personajes</RouterLink>
                 <RouterLink to="/campaigns">Mis campañas</RouterLink>
                 <RouterLink to="/other-campaigns">Otras campañas</RouterLink>
@@ -26,6 +30,15 @@
                 </Transition>
             </RouterView>
         </main>
+        <footer class="app-footer">
+            <p class="footer-copy">&copy; {{ year }} Gestor de Tasha para todo</p>
+            <nav class="footer-links" aria-label="Pie de página">
+                <RouterLink to="/">Inicio</RouterLink>
+                <RouterLink to="/aviso-legal">Aviso legal</RouterLink>
+                <a href="https://github.com/ty0410/dnd-campaign-manager" target="_blank" rel="noopener noreferrer">Código en GitHub</a>
+            </nav>
+            <p class="footer-note">Proyecto educativo no oficial. Dungeons &amp; Dragons es una marca de Wizards of the Coast.</p>
+        </footer>
         <FeedbackHost />
         <DiceRoller />
         <DiceTray v-if="isAuthenticated" />
@@ -46,6 +59,12 @@ import { getToken, logout, getCurrentUser, removeToken, isAdminUser } from './se
 
 const router = useRouter();
 const isAuthenticated = ref(!!getToken());
+const year = new Date().getFullYear();
+
+// Menú desplegable en pantallas estrechas: se cierra al cambiar de página o con Escape.
+const menuOpen = ref(false);
+const closeMenuOnEscape = (event) => { if (event.key === 'Escape') menuOpen.value = false; };
+router.afterEach(() => { menuOpen.value = false; });
 
 const currentUser = ref(null);
 const isAdmin = computed(() => isAuthenticated.value && isAdminUser(currentUser.value));
@@ -94,6 +113,7 @@ onMounted(async () => {
     window.addEventListener('auth-changed', updateAuthentication);
     window.addEventListener('friends-changed', refreshFriendRequests);
     window.addEventListener('focus', refreshFriendRequests);
+    window.addEventListener('keydown', closeMenuOnEscape);
     friendTimer = setInterval(refreshFriendRequests, 60000);
     if (isAuthenticated.value) {
         refreshFriendRequests();
@@ -111,6 +131,7 @@ onBeforeUnmount(() => {
     window.removeEventListener('auth-changed', updateAuthentication);
     window.removeEventListener('friends-changed', refreshFriendRequests);
     window.removeEventListener('focus', refreshFriendRequests);
+    window.removeEventListener('keydown', closeMenuOnEscape);
     clearInterval(friendTimer);
 });
 

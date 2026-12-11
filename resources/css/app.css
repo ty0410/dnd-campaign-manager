@@ -4591,3 +4591,120 @@ body { background: none; }
 .turn-now strong { color: var(--texto-fuerte); }
 .combatant.is-current { border-color: var(--acento-texto); box-shadow: 0 0 0 2px rgb(var(--acento-rgb) / 28%); }
 .turn-flag { padding: 2px 9px; border-radius: 999px; background: var(--rojo); color: var(--boton-texto); font-family: var(--fuente-titulos); font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; }
+
+
+/* ==========================================================
+   Responsive (PC, tableta y móvil), menú móvil, pie y páginas 404 / aviso legal
+   ========================================================== */
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* Ninguna pantalla debe poder desplazarse en horizontal. */
+html, body { max-width: 100%; overflow-x: clip; }
+.app-shell { overflow-x: clip; min-height: 100vh; min-height: 100dvh; }
+#app { min-height: 100vh; min-height: 100dvh; }
+.page-content { overflow-wrap: break-word; }
+.page-content > * { min-width: 0; }
+img, video, svg, canvas, iframe { max-width: 100%; }
+pre, code { max-width: 100%; overflow-x: auto; }
+
+/* Tipografía fluida: 16 px en móvil, 18 px en pantallas anchas. */
+body { font-size: clamp(16px, 0.92rem + 0.2vw, 18px); }
+
+/* Zonas seguras de móviles con muescas. */
+.app-header { padding-inline: max(clamp(1rem, 4vw, 3rem), env(safe-area-inset-left)); }
+.app-footer { padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
+
+/* Cabecera: botón del menú (solo visible en pantallas estrechas). */
+.nav-toggle { display: none; align-items: center; gap: 0.6rem; padding: 0.6rem 1rem; border: 1px solid var(--card-borde-extra); border-radius: 12px; background: var(--superficie-2); box-shadow: none; color: var(--texto-fuerte); font-size: 1rem; letter-spacing: 0.04em; }
+.nav-toggle:hover:not(:disabled) { background: var(--superficie-hover); box-shadow: none; filter: none; transform: none; color: var(--texto-fuerte); }
+.nav-toggle-bars, .nav-toggle-bars::before, .nav-toggle-bars::after { display: block; width: 1.25rem; height: 2px; border-radius: 2px; background: currentColor; transition: transform var(--dur) var(--ease), opacity var(--dur-rapida) ease; }
+.nav-toggle-bars { position: relative; }
+.nav-toggle-bars::before, .nav-toggle-bars::after { content: ""; position: absolute; left: 0; }
+.nav-toggle-bars::before { top: -6px; }
+.nav-toggle-bars::after { top: 6px; }
+.nav-toggle[aria-expanded="true"] .nav-toggle-bars { background: transparent; }
+.nav-toggle[aria-expanded="true"] .nav-toggle-bars::before { transform: translateY(6px) rotate(45deg); }
+.nav-toggle[aria-expanded="true"] .nav-toggle-bars::after { transform: translateY(-6px) rotate(-45deg); }
+
+.brand { min-width: 0; }
+.brand-name { min-width: 0; line-height: 1.15; }
+
+/* Portátiles pequeños y tabletas: el menú pasa a ser un desplegable. */
+@media (max-width: 1180px) {
+    .app-header { flex-wrap: wrap; row-gap: 0.5rem; }
+    .nav-toggle { display: inline-flex; margin-left: auto; }
+    .main-nav--collapsible { display: none; width: 100%; flex-direction: column; align-items: stretch; gap: 2px; padding: 0.5rem 0 0.35rem; border-top: 1px solid var(--borde); }
+    .main-nav--collapsible.is-open { display: flex; animation: tasha-menu-in 0.2s var(--ease); }
+    .main-nav--collapsible a { display: flex; align-items: center; gap: 0.5rem; min-height: 46px; padding: 0.7rem 1rem; border-radius: 10px; font-size: 1.05rem; opacity: 1; }
+    .main-nav--collapsible a::after { display: none; }
+    .main-nav--collapsible a.router-link-active { background: rgb(var(--acento-rgb) / 14%); color: var(--acento-texto); }
+    .main-nav--collapsible a.nav-profile { padding: 0.5rem 1rem; }
+    .main-nav--collapsible .logout-button { width: 100%; min-height: 46px; margin-top: 0.35rem; }
+}
+@keyframes tasha-menu-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+/* El menú de acceso (sin sesión) siempre cabe en una línea. */
+.main-nav:not(.main-nav--collapsible) { gap: 0.25rem 0.5rem; }
+
+/* Tabletas */
+@media (max-width: 900px) {
+    .page-content { width: calc(100% - 2rem); margin-top: 1.5rem; margin-bottom: 3rem; }
+    .page-content:has(.campaign-dashboard),
+    .page-content:has(.character-sheet-page),
+    .page-content:has(.item-page),
+    .page-content:has(.other-campaigns-page) { width: calc(100% - 2rem); }
+}
+
+/* Móviles */
+@media (max-width: 600px) {
+    .app-header { flex-direction: row; align-items: center; flex-wrap: wrap; padding-block: 0.7rem; }
+    .brand { gap: 0.65rem; font-size: 1.05rem; }
+    .brand-mark { width: 2.5rem; height: 2.5rem; }
+    .brand-mark .icon { width: 1.4rem; height: 1.4rem; }
+    .page-content { width: calc(100% - 1.5rem); margin-top: 1rem; }
+    .page-content:has(.campaign-dashboard),
+    .page-content:has(.character-sheet-page),
+    .page-content:has(.item-page),
+    .page-content:has(.other-campaigns-page) { width: calc(100% - 1.5rem); }
+    .home-page { padding-inline: 1rem; }
+    .home-actions { flex-direction: column; align-items: stretch; width: 100%; max-width: 360px; }
+    .home-actions > * { width: 100%; text-align: center; }
+    .form-actions { flex-direction: column; }
+    .form-actions > * { width: 100%; }
+    .dash-chars { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+}
+@media (max-width: 380px) {
+    .brand-name { font-size: 0.95rem; letter-spacing: 0.03em; }
+    .nav-toggle-text { display: none; }
+}
+
+/* Pantallas táctiles: objetivos de pulsación cómodos (mínimo ~44 px). */
+@media (pointer: coarse) {
+    .primary-button, .secondary-button, .danger-button, .logout-button, .main-nav a { min-height: 44px; }
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select { min-height: 44px; font-size: 16px; }
+    textarea { font-size: 16px; }
+}
+
+/* Pie de página */
+.app-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.5rem; margin-top: auto; padding: 1.25rem clamp(1rem, 4vw, 3rem); border-top: 1px solid var(--borde); background: color-mix(in srgb, var(--cabecera-bg) 85%, transparent); color: var(--texto-secundario); font-size: 0.9rem; }
+.app-footer p { margin: 0; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+.footer-links a { padding: 0.3rem 0; color: var(--acento-texto); text-decoration: none; }
+.footer-links a:hover { color: var(--acento-texto-hover); text-decoration: underline; }
+.footer-note { flex-basis: 100%; font-size: 0.8rem; opacity: 0.8; }
+@media (max-width: 600px) {
+    .app-footer { flex-direction: column; align-items: flex-start; }
+}
+
+/* Páginas 404 y aviso legal */
+.notfound-page, .legal-page { display: grid; justify-items: center; gap: 0.5rem; max-width: 720px; margin-inline: auto; padding: clamp(1.5rem, 6vw, 3.5rem) 0; text-align: center; }
+.notfound-page h1, .legal-page h1 { margin-bottom: 0.25rem; font-size: clamp(1.7rem, 5vw, 2.6rem); }
+.notfound-code { margin: 0; color: var(--acento-texto); font-family: var(--fuente-titulos); font-size: clamp(4rem, 18vw, 8rem); line-height: 1; letter-spacing: 0.08em; text-shadow: 0 0 40px rgb(var(--acento-rgb) / 35%); }
+.legal-page { justify-items: stretch; text-align: left; }
+.legal-page a { color: var(--acento-texto); }
+.legal-page .secondary-button { justify-self: start; margin-top: 0.75rem; }
+
+.sheet-hero .portrait-change { display:block; width:150px; margin:.5rem 0 0; text-align:center; cursor:pointer; font-size:.8rem; padding:.45rem .5rem; }
+.sheet-hero .portrait-change:focus-within { outline:2px solid var(--acento); outline-offset:2px; }

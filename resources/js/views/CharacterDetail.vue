@@ -24,6 +24,10 @@
                         <img v-if="character.image_url" :src="character.image_url" :alt="`Retrato de ${character.name}`">
                         <span v-else aria-hidden="true">{{ character.name?.slice(0, 1)?.toUpperCase() }}</span>
                     </div>
+                    <label v-if="isOwner && editMode" class="secondary-button portrait-change" :aria-busy="uploadingImage">
+                        {{ uploadingImage ? 'Subiendo...' : 'Cambiar retrato' }}
+                        <input type="file" accept="image/jpeg,image/png,image/webp" class="visually-hidden" :disabled="uploadingImage" @change="changePortrait">
+                    </label>
                 </div>
 
                 <div class="sheet-hero-body">
@@ -818,6 +822,34 @@ async function deleteCharacter() {
 function toggleEdit() {
     editMode.value = !editMode.value;
     nameDraft.value = character.value?.name || '';
+}
+
+const uploadingImage = ref(false);
+
+async function changePortrait(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    actionError.value = '';
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+        actionError.value = 'Selecciona una imagen JPG, PNG o WebP.';
+        return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+        actionError.value = 'La imagen no puede superar los 2 MB.';
+        return;
+    }
+    uploadingImage.value = true;
+    try {
+        const data = new FormData();
+        data.append('image', file);
+        await api.post(`/characters/${character.value.id}/image`, data, { headers: { 'Content-Type': undefined } });
+        await refreshCharacter();
+    } catch (err) {
+        fail(err, 'No se pudo subir la imagen.');
+    } finally {
+        uploadingImage.value = false;
+    }
 }
 
 function fail(err, fallback) {

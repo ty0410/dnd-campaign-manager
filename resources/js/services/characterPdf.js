@@ -181,6 +181,35 @@ export function loadPdfLib() {
     });
 }
 
+/**
+ * Mayor tamaño de letra (de 10 a 5 pt) con el que el texto cabe en el cuadro del campo.
+ * Si no cabe ni a 5 pt, se queda en 5 (el texto se recorta en vez de salir enorme).
+ */
+function fitFontSize(field, text, font) {
+    const widget = field.acroField.getWidgets()[0];
+    const rect = widget?.getRectangle();
+    if (!rect) return 8;
+
+    const maxWidth = rect.width - 6;
+    const maxHeight = rect.height - 4;
+
+    for (let size = 10; size > 5; size -= 0.5) {
+        let lines = 0;
+        for (const paragraph of text.split('\n')) {
+            let line = '';
+            lines += 1;
+            for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+                const test = line ? `${line} ${word}` : word;
+                let tooWide = false;
+                try { tooWide = font.widthOfTextAtSize(test, size) > maxWidth; } catch { /* carácter fuera de WinAnsi */ }
+                if (tooWide && line) { lines += 1; line = word; } else line = test;
+            }
+        }
+        if (lines * size * 1.2 <= maxHeight) return size;
+    }
+    return 5;
+}
+
 /** Genera el PDF y lo descarga. */
 export async function downloadCharacterPdf(character, sheet, owner = '') {
     const PDFLib = await loadPdfLib();
@@ -193,6 +222,8 @@ export async function downloadCharacterPdf(character, sheet, owner = '') {
     // La plantilla tiene algunos nombres con espacios finales: se buscan sin ellos.
     const byName = new Map(form.getFields().map((field) => [field.getName().trim(), field]));
 
+    const sheetFont = await pdf.embedFont(PDFLib.StandardFonts.Helvetica);
+
     for (const [name, value] of Object.entries(buildPdfValues(character, sheet, owner))) {
         const field = byName.get(name.trim());
         if (!field) continue;
@@ -200,6 +231,13 @@ export async function downloadCharacterPdf(character, sheet, owner = '') {
             if (typeof value === 'boolean') {
                 if (field.check) value ? field.check() : field.uncheck();
             } else if (field.setText) {
+                // En los cuadros de varias líneas la plantilla usa tamaño automático y el
+                // texto sale enorme: se calcula un tamaño fijo que quepa en el cuadro.
+                if (field.isMultiline?.()) {
+                    // Algunos campos de la plantilla no traen apariencia por defecto (/DA): se crea antes de fijar el tamaño.
+                    if (!field.acroField.getDefaultAppearance()) field.acroField.setDefaultAppearance('/Helv 0 Tf 0 g');
+                    field.setFontSize(fitFontSize(field, String(value), sheetFont));
+                }
                 field.setText(String(value));
             }
         } catch { /* un campo que no admite el valor no debe impedir el resto */ }

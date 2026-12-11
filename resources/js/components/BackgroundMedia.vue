@@ -37,7 +37,7 @@ const findMedia = (preferred) => {
 </script>
 
 <script setup>
-import { nextTick, onMounted, ref } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 
 // Fondo opcional a pantalla completa: public/images/bg/fondo.(mp4|webm|gif|jpg|png).
 const props = defineProps({
@@ -47,6 +47,24 @@ const props = defineProps({
 const media = ref(null);
 const video = ref(null);
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+// A partir del segundo SLOW_FROM_SECONDS el vídeo se frena poco a poco hasta MIN_RATE
+// (velocidad normal = 1) cuando llega al final; al repetirse vuelve a empezar a velocidad normal.
+const SLOW_FROM_SECONDS = 3;
+const MIN_RATE = 0.4;
+let frame = 0;
+
+const adjustSpeed = () => {
+    const element = video.value;
+    if (element && element.duration > SLOW_FROM_SECONDS && !element.paused) {
+        const slowdown = Math.min(1, Math.max(0, (element.currentTime - SLOW_FROM_SECONDS) / (element.duration - SLOW_FROM_SECONDS)));
+        const rate = 1 - (1 - MIN_RATE) * slowdown;
+        if (Math.abs(element.playbackRate - rate) > 0.005) element.playbackRate = rate;
+    }
+    frame = requestAnimationFrame(adjustSpeed);
+};
+
+onBeforeUnmount(() => cancelAnimationFrame(frame));
 
 onMounted(async () => {
     const found = await findMedia(props.file);
@@ -58,6 +76,7 @@ onMounted(async () => {
         video.value.muted = true;
         video.value.volume = 0;
         video.value.play?.().catch(() => {});
+        frame = requestAnimationFrame(adjustSpeed);
     }
 });
 </script>

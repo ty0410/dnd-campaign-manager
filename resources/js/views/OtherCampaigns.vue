@@ -1,6 +1,6 @@
 <template>
     <main class="other-campaigns-page">
-        <BackgroundMedia file="fondo2.gif" />
+        <BackgroundMedia file="fondo2.mp4" />
         <header class="page-header page-header--split">
             <h1>Otras campañas</h1>
             <p class="list-count" aria-live="polite">{{ campaigns.length }} {{ campaigns.length === 1 ? 'campaña' : 'campañas' }}</p>

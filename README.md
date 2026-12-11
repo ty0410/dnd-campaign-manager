@@ -126,7 +126,11 @@ Las versiones exactas de las dependencias se encuentran en
     contraseña; inicio y cierre de sesión con tokens de Laravel Sanctum.
 -   Recuperación de contraseña («¿Olvidaste tu contraseña?»): enlace por
     correo con token de un solo uso y caducidad; la respuesta no revela si
-    el correo existe. Al restablecerla se cierran todas las sesiones.
+    el correo existe. Al restablecerla se cierran todas las sesiones. El
+    enlace del correo apunta a la dirección desde la que se pidió el
+    restablecimiento (`localhost`, `127.0.0.1` o el túnel temporal de
+    Cloudflare), de modo que funciona igual en local y a través del túnel;
+    con cualquier otro dominio se usa `APP_URL`.
 -   Perfil con foto, biografía, estilo de juego, clase favorita y
     visibilidad de los personajes. El cambio de contraseña está oculto en
     un desplegable.
@@ -149,7 +153,12 @@ Las versiones exactas de las dependencias se encuentran en
     de su dueño y del DM (solicitud con código o invitación del DM).
 -   Paneles de sesiones, lugares, PNJ, personajes y encuentros, con hojas
     de detalle laterales y página propia por elemento.
--   Exportación de la campaña a PDF.
+-   Exportación de la campaña a PDF con la estética de la aplicación
+    (cabecera violeta con la portada de la campaña, secciones y fichas en
+    tarjetas). Personajes y PNJ aparecen con su foto en un círculo a la
+    izquierda; si alguno no tiene foto se muestra su inicial para mantener
+    la alineación. Cada ficha cabe entera en una página
+    (`resources/js/services/campaignPdf.js`).
 
 ### Personajes y fichas
 
@@ -168,7 +177,10 @@ Las versiones exactas de las dependencias se encuentran en
     desplazamiento propio.
 -   Exportación a JSON y botón **Imprimir ficha**, que rellena la plantilla
     oficial PDF editable (`public/pdf/5E_CharacterSheet_Fillable.pdf`) con
-    `pdf-lib` (`resources/js/services/characterPdf.js`).
+    `pdf-lib` (`resources/js/services/characterPdf.js`). Los cuadros de
+    texto de varias líneas (personalidad, ataques, competencias, rasgos y
+    equipo) se rellenan con un tamaño de letra calculado para que el texto
+    quepa en su cuadro.
 
 ### Contenido de campaña
 
@@ -208,8 +220,13 @@ Las versiones exactas de las dependencias se encuentran en
     `resources/css/app.classic.css` y se recupera con
     `localStorage.setItem('paleta', 'clasico')` y recargando.
 -   Fondos animados opcionales en `public/images/bg/`: `fondo.mp4` (sin
-    sonido) para inicio, acceso y dashboard, y `fondo2.gif` para las listas
-    de personajes y campañas. Sin archivo, la pantalla se ve igual.
+    sonido) para inicio, acceso, registro y dashboard; `fondo2.mp4` para las
+    listas de personajes y de campañas; y `fondo2.gif` para «Otras
+    campañas». Sin archivo, la pantalla se ve igual. Los fondos en vídeo van
+    a velocidad normal durante los tres primeros segundos y después se
+    ralentizan de forma gradual hasta el 40 % de la velocidad al llegar al
+    final, y vuelven a velocidad normal al repetirse
+    (`resources/js/components/BackgroundMedia.vue`).
 
 ### Datos de ejemplo
 
@@ -414,7 +431,7 @@ descripción resumida.
 En despliegues públicos se debe usar `APP_DEBUG=false`, una clave
 `APP_KEY` segura, credenciales propias, HTTPS y un servidor de correo real
 para la recuperación de contraseña (por defecto el correo se escribe en el
-registro).
+registro; véase «Correo de recuperación de contraseña»).
 
 ### Docker
 
@@ -528,6 +545,28 @@ bash scripts/docker-reset.sh                                            # lo mis
 > `down -v` y `docker-reset.ps1` eliminan los volúmenes: se pierden la base
 > de datos y las imágenes subidas.
 
+### Correo de recuperación de contraseña
+
+Por defecto (`MAIL_MAILER=log`) no se envía ningún correo: el enlace de
+restablecimiento se escribe en el registro y se consulta con
+`docker compose --env-file .env.docker logs app`. Para enviar correos reales
+se rellenan las variables `MAIL_*` de `.env.docker`. Ejemplo con Gmail (requiere
+verificación en dos pasos y una contraseña de aplicación, no la contraseña
+normal de la cuenta):
+
+``` text
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=tu_cuenta@gmail.com
+MAIL_PASSWORD=contraseña_de_aplicacion
+MAIL_FROM_ADDRESS=tu_cuenta@gmail.com
+```
+
+Después se reinicia con `docker compose --env-file .env.docker up -d`. Como
+el enlace usa la dirección desde la que se pide el restablecimiento, no hace
+falta cambiar `APP_URL` al usar el túnel de Cloudflare.
+
 ## Publicación temporal con Cloudflare Tunnel
 
 Para enseñar la aplicación a otra persona sin abrir puertos del router:
@@ -572,7 +611,7 @@ database/
 docker/                    Recursos auxiliares Docker
 scripts/                   Arranque y reinicio con Docker (.ps1 para Windows, .sh para Linux)
 public/                    Punto de entrada web
-  images/bg/               Fondos animados opcionales (fondo.mp4, fondo2.gif)
+  images/bg/               Fondos animados opcionales (fondo.mp4, fondo2.mp4, fondo2.gif)
   pdf/                     Plantilla PDF de la ficha
 resources/
   js/
